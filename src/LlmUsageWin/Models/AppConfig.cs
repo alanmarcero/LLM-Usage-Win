@@ -13,11 +13,19 @@ public enum UsageSeverity
     High
 }
 
+public enum AppThemeMode
+{
+    System,
+    Dark,
+    Light
+}
+
 public sealed class AppConfig : INotifyPropertyChanged
 {
     public const string YellowThresholdKey = "yellowThreshold";
     public const string RedThresholdKey = "redThreshold";
     public const string AutoCheckUpdatesKey = "autoCheckUpdates";
+    public const string ThemeModeKey = "themeMode";
     private const string StartupRunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string StartupValueName = "LLM-Usage-Win";
 
@@ -27,6 +35,7 @@ public sealed class AppConfig : INotifyPropertyChanged
     private int _yellowThreshold = 55;
     private int _redThreshold = 85;
     private bool _autoCheckUpdates = true;
+    private AppThemeMode _themeMode = AppThemeMode.System;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -74,6 +83,18 @@ public sealed class AppConfig : INotifyPropertyChanged
         }
     }
 
+    public AppThemeMode ThemeMode
+    {
+        get => _themeMode;
+        set
+        {
+            if (_themeMode == value) return;
+            _themeMode = value;
+            SaveToStore();
+            OnPropertyChanged();
+        }
+    }
+
     public UsageSeverity SeverityForPercentage(int? percentage)
     {
         if (percentage is null) return UsageSeverity.None;
@@ -84,17 +105,28 @@ public sealed class AppConfig : INotifyPropertyChanged
 
     public WpfColor ColorForPercentage(int? percentage) => SeverityForPercentage(percentage) switch
     {
-        UsageSeverity.High => WpfColor.FromRgb(0xEF, 0x44, 0x44),   // Red
-        UsageSeverity.Medium => WpfColor.FromRgb(0xF9, 0x73, 0x16), // Orange
-        UsageSeverity.Low => WpfColor.FromRgb(0x22, 0xC5, 0x5E),    // Green
-        _ => WpfColor.FromRgb(0x94, 0xA3, 0xB8)                     // Muted gray
+        UsageSeverity.High => WpfColor.FromRgb(0xF8, 0x71, 0x71),   // Vivid coral red
+        UsageSeverity.Medium => WpfColor.FromRgb(0xFB, 0x92, 0x3C), // Warm amber orange
+        UsageSeverity.Low => WpfColor.FromRgb(0x34, 0xD3, 0x99),    // Emerald mint
+        _ => WpfColor.FromRgb(0x94, 0xA3, 0xB8)
     };
+
+    public WpfColor LightModeColorForPercentage(int? percentage) => SeverityForPercentage(percentage) switch
+    {
+        UsageSeverity.High => WpfColor.FromRgb(0xDC, 0x26, 0x26),
+        UsageSeverity.Medium => WpfColor.FromRgb(0xEA, 0x58, 0x0C),
+        UsageSeverity.Low => WpfColor.FromRgb(0x05, 0x96, 0x69),
+        _ => WpfColor.FromRgb(0x64, 0x74, 0x8B)
+    };
+
+    public WpfColor AdaptiveColorForPercentage(int? percentage, bool isDark) =>
+        isDark ? ColorForPercentage(percentage) : LightModeColorForPercentage(percentage);
 
     public (WpfColor Start, WpfColor End) GradientColorsFor(int percentage) => SeverityForPercentage(percentage) switch
     {
-        UsageSeverity.High => (WpfColor.FromRgb(0xEF, 0x44, 0x44), WpfColor.FromRgb(0xF9, 0x73, 0x16)),
-        UsageSeverity.Medium => (WpfColor.FromRgb(0xF9, 0x73, 0x16), WpfColor.FromRgb(0xFA, 0xCC, 0x15)),
-        _ => (WpfColor.FromRgb(0x22, 0xC5, 0x5E), WpfColor.FromRgb(0x2D, 0xD4, 0xBF))
+        UsageSeverity.High => (WpfColor.FromRgb(0xEF, 0x44, 0x44), WpfColor.FromRgb(0xFB, 0x71, 0x85)),
+        UsageSeverity.Medium => (WpfColor.FromRgb(0xF9, 0x73, 0x16), WpfColor.FromRgb(0xFB, 0xBF, 0x24)),
+        _ => (WpfColor.FromRgb(0x10, 0xB9, 0x81), WpfColor.FromRgb(0x2D, 0xD4, 0xBF))
     };
 
     public static bool IsLaunchAtStartupEnabled()
@@ -139,6 +171,7 @@ public sealed class AppConfig : INotifyPropertyChanged
         _store.SetInt(YellowThresholdKey, _yellowThreshold);
         _store.SetInt(RedThresholdKey, _redThreshold);
         _store.SetBool(AutoCheckUpdatesKey, _autoCheckUpdates);
+        _store.SetString(ThemeModeKey, _themeMode.ToString());
     }
 
     private void LoadFromStore()
@@ -152,6 +185,8 @@ public sealed class AppConfig : INotifyPropertyChanged
             _yellowThreshold = Math.Clamp(y, 1, _redThreshold - 1);
         if (_store.GetBool(AutoCheckUpdatesKey) is bool auto)
             _autoCheckUpdates = auto;
+        if (_store.GetString(ThemeModeKey) is string tm && Enum.TryParse<AppThemeMode>(tm, ignoreCase: true, out var parsed))
+            _themeMode = parsed;
     }
 
     private void OnPropertyChanged([CallerMemberName] string? name = null) =>

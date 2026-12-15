@@ -64,7 +64,14 @@ public sealed class TrayController : IDisposable
 
     private WinForms.ContextMenuStrip BuildContextMenu()
     {
-        var menu = new WinForms.ContextMenuStrip();
+        var menu = new WinForms.ContextMenuStrip
+        {
+            ShowImageMargin = false,
+            Font = new Drawing.Font("Segoe UI", 9.5f),
+            Padding = new WinForms.Padding(4)
+        };
+        ApplyContextMenuTheme(menu);
+
         menu.Items.Add("Show Usage", null, (_, _) => TogglePopover());
         menu.Items.Add("Refresh All", null, (_, _) => _providers?.RefreshAll());
         menu.Items.Add(new WinForms.ToolStripSeparator());
@@ -74,7 +81,35 @@ public sealed class TrayController : IDisposable
         menu.Items.Add(new WinForms.ToolStripSeparator());
         menu.Items.Add("About", null, (_, _) => _windowManager?.ShowAbout());
         menu.Items.Add("Quit", null, (_, _) => QuitApplication());
+        menu.Opening += (_, _) => ApplyContextMenuTheme(menu);
         return menu;
+    }
+
+    private static void ApplyContextMenuTheme(WinForms.ContextMenuStrip menu)
+    {
+        var dark = ThemeHelper.IsDarkModeActive();
+        var bg = dark ? Drawing.Color.FromArgb(24, 27, 35) : Drawing.Color.FromArgb(250, 251, 253);
+        var fg = dark ? Drawing.Color.FromArgb(241, 245, 249) : Drawing.Color.FromArgb(15, 23, 42);
+        var hover = dark ? Drawing.Color.FromArgb(39, 45, 59) : Drawing.Color.FromArgb(226, 232, 240);
+        var border = dark ? Drawing.Color.FromArgb(51, 59, 77) : Drawing.Color.FromArgb(203, 213, 225);
+
+        menu.BackColor = bg;
+        menu.ForeColor = fg;
+        menu.Renderer = new WinForms.ToolStripProfessionalRenderer(new TrayMenuColorTable(bg, hover, border));
+        foreach (WinForms.ToolStripItem item in menu.Items)
+            item.ForeColor = fg;
+    }
+
+    private sealed class TrayMenuColorTable(Drawing.Color bg, Drawing.Color hover, Drawing.Color border) : WinForms.ProfessionalColorTable
+    {
+        public override Drawing.Color MenuItemSelected => hover;
+        public override Drawing.Color MenuItemSelectedGradientBegin => hover;
+        public override Drawing.Color MenuItemSelectedGradientEnd => hover;
+        public override Drawing.Color MenuItemBorder => Drawing.Color.Transparent;
+        public override Drawing.Color MenuBorder => border;
+        public override Drawing.Color ToolStripDropDownBackground => bg;
+        public override Drawing.Color SeparatorDark => border;
+        public override Drawing.Color SeparatorLight => bg;
     }
 
     private void OnTrayMouseUp(object? sender, WinForms.MouseEventArgs e)

@@ -3,7 +3,9 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Shapes;
 using LlmUsageWin.Models;
+using LlmUsageWin.Resources;
 using LlmUsageWin.Services;
 
 namespace LlmUsageWin.Views;
@@ -77,77 +79,130 @@ public partial class TrayPopoverWindow : Window
     private void Render()
     {
         var p = ThemeHelper.CurrentPalette();
+        ThemeHelper.ApplyToResources(Resources, p);
+
         OuterCard.Background = p.WindowBackground;
-        OuterCard.BorderBrush = p.BorderBrush;
+        OuterCard.BorderBrush = p.WindowBorder;
         HeaderBorder.Background = p.HeaderBackground;
         HeaderDivider.Background = p.DividerBrush;
         FooterDivider.Background = p.DividerBrush;
         FooterBorder.Background = p.HeaderBackground;
 
+        AppEmblemBadge.Background = p.AccentFillBrush;
+        AppEmblemHost.Content = Icons.CreateFilledIcon(Icons.BrandGemini, p.AccentBrush, 12);
+        AppTitleText.Foreground = p.TextPrimary;
+        VersionPill.Background = p.SubtleFill;
         VersionLabel.Foreground = p.TextSecondary;
-        RefreshAllButton.Background = Brushes.Transparent;
-        RefreshAllButton.Foreground = _providers.IsAnyRefreshing ? p.DividerBrush : p.TextSecondary;
+
+        ChipTrayBorder.Background = p.WindowBackground;
+        ChipTrayBorder.BorderBrush = p.BorderBrush;
+
+        RefreshAllButton.Content = Icons.CreateStrokeIcon(Icons.Refresh, _providers.IsAnyRefreshing ? p.TextTertiary : p.TextSecondary, 14, 1.9);
         RefreshAllButton.IsEnabled = !_providers.IsAnyRefreshing;
 
-        ModelPricesButton.Foreground = p.TextSecondary;
-        PlatformsButton.Foreground = p.TextSecondary;
-        MoreButton.Foreground = p.TextSecondary;
-        QuitButton.Foreground = p.TextSecondary;
+        ModelPricesButton.Content = CreateIconText(Icons.DollarCircle, "Model Prices", p.TextSecondary, 13, 12);
+        PlatformsButton.Content = CreatePlatformsLabel(p.TextSecondary);
+        MoreButton.Content = Icons.CreateStrokeIcon(Icons.MoreDots, p.TextSecondary, 15, 2.2);
+        QuitButton.Content = Icons.CreateStrokeIcon(Icons.Power, p.TextSecondary, 13.5, 1.9);
 
-        PlatformsPopupBorder.Background = p.CardBackground;
-        PlatformsPopupBorder.BorderBrush = p.BorderBrush;
-        MorePopupBorder.Background = p.CardBackground;
-        MorePopupBorder.BorderBrush = p.BorderBrush;
+        PlatformsPopupBorder.Background = p.ElevatedSurface;
+        PlatformsPopupBorder.BorderBrush = p.WindowBorder;
+        MorePopupBorder.Background = p.ElevatedSurface;
+        MorePopupBorder.BorderBrush = p.WindowBorder;
 
         RenderProviderChips(p);
         RenderSections(p);
     }
 
+    private static StackPanel CreateIconText(Geometry icon, string label, Brush brush, double iconSize, double fontSize)
+    {
+        var sp = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        sp.Children.Add(Icons.CreateStrokeIcon(icon, brush, iconSize, 1.8));
+        sp.Children.Add(new TextBlock
+        {
+            Text = label,
+            FontSize = fontSize,
+            FontWeight = FontWeights.Medium,
+            Foreground = brush,
+            Margin = new Thickness(6, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center
+        });
+        return sp;
+    }
+
+    private static StackPanel CreatePlatformsLabel(Brush brush)
+    {
+        var sp = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        sp.Children.Add(Icons.CreateStrokeIcon(Icons.Sliders, brush, 12.5, 1.8));
+        sp.Children.Add(new TextBlock
+        {
+            Text = "Platforms",
+            FontSize = 12,
+            FontWeight = FontWeights.Medium,
+            Foreground = brush,
+            Margin = new Thickness(5, 0, 3, 0),
+            VerticalAlignment = VerticalAlignment.Center
+        });
+        sp.Children.Add(Icons.CreateStrokeIcon(Icons.ChevronDown, brush, 11, 2.0));
+        return sp;
+    }
+
     private void RenderProviderChips(ThemePalette p)
     {
-        ProviderChipsPanel.Children.Clear();
-        foreach (var svc in _providers.VisibleServices)
+        ProviderChipsGrid.Children.Clear();
+        var visible = _providers.VisibleServices;
+        ProviderChipsGrid.Columns = Math.Max(1, visible.Count);
+
+        foreach (var svc in visible)
         {
             var isSelected = _providers.SelectedTrayProviderId == svc.Provider.Id;
+            var brand = ThemeHelper.BrandFor(svc.Provider.Id, p.IsDark);
             var display = _providers.TrayDisplayFor(svc);
+            var numPct = _providers.TrayNumericPercentageFor(svc);
 
-            var chipContent = new StackPanel { Orientation = Orientation.Horizontal };
-            chipContent.Children.Add(new TextBlock
+            var chipStack = new StackPanel
             {
-                Text = svc.Provider.BadgeGlyph,
-                FontSize = 10,
-                FontWeight = FontWeights.Bold,
-                Foreground = isSelected ? p.AccentBrush : p.TextSecondary,
-                Margin = new Thickness(0, 0, 4, 0),
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center
-            });
-            chipContent.Children.Add(new TextBlock
+            };
+
+            chipStack.Children.Add(Icons.CreateProviderIcon(
+                svc.Provider.Id,
+                isSelected ? brand.Accent : p.TextSecondary,
+                12));
+
+            Brush valueBrush = numPct is int pct
+                ? new SolidColorBrush(AppConfig.Shared.AdaptiveColorForPercentage(pct, p.IsDark))
+                : (isSelected ? p.TextPrimary : p.TextSecondary);
+
+            chipStack.Children.Add(new TextBlock
             {
                 Text = display,
-                FontSize = 11,
-                FontFamily = new FontFamily("Cascadia Mono, Segoe UI"),
-                FontWeight = isSelected ? FontWeights.SemiBold : FontWeights.Normal,
-                Foreground = p.TextPrimary,
+                FontSize = 11.5,
+                FontFamily = (FontFamily)FindResource("Font.Mono"),
+                FontWeight = isSelected ? FontWeights.SemiBold : FontWeights.Medium,
+                Foreground = valueBrush,
+                Margin = new Thickness(5, 0, 0, 0),
                 VerticalAlignment = VerticalAlignment.Center
             });
 
             var chip = new Button
             {
-                Content = chipContent,
-                Padding = new Thickness(7, 3, 7, 3),
-                Margin = new Thickness(4, 0, 0, 0),
-                Background = isSelected ? p.AccentFillBrush : p.SubtleFill,
-                BorderBrush = isSelected ? p.AccentBrush : Brushes.Transparent,
-                BorderThickness = new Thickness(1),
-                Cursor = Cursors.Hand,
-                ToolTip = $"Show {svc.Provider.DisplayName} in the system tray"
+                Style = (Style)FindResource("FluentChipButton"),
+                Content = chipStack,
+                Padding = new Thickness(6, 5, 6, 5),
+                Margin = new Thickness(2, 0, 2, 0),
+                Background = isSelected ? brand.SoftFill : Brushes.Transparent,
+                BorderBrush = isSelected ? brand.SoftBorder : Brushes.Transparent,
+                ToolTip = $"Show {svc.Provider.DisplayName} ({display}) in the system tray"
             };
             chip.Click += (_, _) =>
             {
                 _providers.SelectedTrayProviderId = svc.Provider.Id;
                 Render();
             };
-            ProviderChipsPanel.Children.Add(chip);
+            ProviderChipsGrid.Children.Add(chip);
         }
     }
 
@@ -158,27 +213,23 @@ public partial class TrayPopoverWindow : Window
 
         for (int i = 0; i < visible.Count; i++)
         {
-            if (i > 0)
-            {
-                SectionsPanel.Children.Add(new Border
-                {
-                    Height = 1,
-                    Background = p.DividerBrush,
-                    Margin = new Thickness(16, 0, 16, 0)
-                });
-            }
-            SectionsPanel.Children.Add(BuildProviderSection(visible[i], p));
+            var card = BuildProviderCard(visible[i], p);
+            if (i < visible.Count - 1)
+                card.Margin = new Thickness(0, 0, 0, 10);
+            SectionsPanel.Children.Add(card);
         }
     }
 
-    private UIElement BuildProviderSection(UsageService service, ThemePalette p)
+    private Border BuildProviderCard(UsageService service, ThemePalette p)
     {
-        var panel = new StackPanel { Margin = new Thickness(16, 12, 16, 12) };
-        panel.Children.Add(BuildProviderHeader(service, p));
+        var brand = ThemeHelper.BrandFor(service.Provider.Id, p.IsDark);
+        var inner = new StackPanel { Margin = new Thickness(14, 12, 14, 12) };
+
+        inner.Children.Add(BuildProviderHeader(service, brand, p));
 
         if (service.Provider.Id == UsageProvider.Cursor.Id)
         {
-            panel.Children.Add(BuildMetricPickerRow(
+            inner.Children.Add(BuildMetricPickerRow(
                 UsageProviders.CursorMetricOptions,
                 _providers.CursorTrayMetricId,
                 "Other Models",
@@ -189,14 +240,14 @@ public partial class TrayPopoverWindow : Window
 
         if (service.Provider.Id == UsageProvider.Gemini.Id)
         {
-            panel.Children.Add(BuildMetricPickerRow(
+            inner.Children.Add(BuildMetricPickerRow(
                 UsageProviders.GeminiMetricOptionsFor(service.UsageData),
                 _providers.GeminiTrayMetricId,
                 "Session",
                 "Choose which Gemini usage shows in the system tray",
                 id => { _providers.SetGeminiTrayMetric(id); Render(); },
                 p));
-            AddGeminiRows(panel, service, p);
+            AddGeminiRows(inner, service, p);
         }
         else
         {
@@ -204,7 +255,7 @@ public partial class TrayPopoverWindow : Window
                 && (service.Provider.Id != UsageProvider.Codex.Id || service.UsageData.HasDailyLimit))
             {
                 var isUnavailable = service.UsageData.IsPrimarySessionUnavailable(service.Provider);
-                panel.Children.Add(BuildUsageRow(
+                inner.Children.Add(BuildUsageRow(
                     service.Provider.PrimaryLabel,
                     service.UsageData.Percentage,
                     service.DailyResetCountdown,
@@ -216,7 +267,7 @@ public partial class TrayPopoverWindow : Window
 
             if (service.Provider.SecondaryLabel is string secLabel)
             {
-                panel.Children.Add(BuildUsageRow(
+                inner.Children.Add(BuildUsageRow(
                     secLabel,
                     service.UsageData.WeeklyPercentage,
                     service.WeeklyResetCountdown,
@@ -228,7 +279,7 @@ public partial class TrayPopoverWindow : Window
 
             if (service.UsageData.SonnetWeeklyPercentage is not null)
             {
-                panel.Children.Add(BuildUsageRow(
+                inner.Children.Add(BuildUsageRow(
                     service.UsageData.SonnetWeeklyLabel ?? "Weekly (Sonnet)",
                     service.UsageData.SonnetWeeklyPercentage,
                     service.SonnetWeeklyResetCountdown,
@@ -240,7 +291,7 @@ public partial class TrayPopoverWindow : Window
 
             if (service.UsageData.DesignDailyPercentage is not null)
             {
-                panel.Children.Add(BuildUsageRow(
+                inner.Children.Add(BuildUsageRow(
                     service.UsageData.DesignDailyLabel ?? "Session (Claude / GPT)",
                     service.UsageData.DesignDailyPercentage,
                     service.DesignDailyResetCountdown,
@@ -252,7 +303,7 @@ public partial class TrayPopoverWindow : Window
 
             if (service.UsageData.DesignWeeklyPercentage is not null)
             {
-                panel.Children.Add(BuildUsageRow(
+                inner.Children.Add(BuildUsageRow(
                     service.UsageData.DesignWeeklyLabel ?? "Weekly (Design)",
                     service.UsageData.DesignWeeklyPercentage,
                     service.DesignWeeklyResetCountdown,
@@ -266,83 +317,93 @@ public partial class TrayPopoverWindow : Window
         // Redeemable Resets
         if (service.UsageData.AvailableResets is int resetsCount)
         {
-            panel.Children.Add(BuildResetsRow(resetsCount, service, p));
-            foreach (var reset in service.UsageData.Resets)
-                panel.Children.Add(BuildResetDetailRow(reset, p));
+            inner.Children.Add(BuildResetsBlock(resetsCount, service, p));
         }
 
         // Codex Monthly Credits
         if (service.UsageData.CreditsUsed is double cUsed && service.UsageData.CreditsLimit is double cLimit)
         {
-            panel.Children.Add(BuildCreditsRow(cUsed, cLimit, p));
+            inner.Children.Add(BuildCreditsRow(cUsed, cLimit, p));
         }
 
         // Cursor On-demand Spend
         if (service.UsageData.OnDemandUsedDollars is double onDemand)
         {
-            panel.Children.Add(BuildOnDemandRow(onDemand, p));
+            inner.Children.Add(BuildOnDemandRow(onDemand, p));
         }
 
         // Claude Extra Usage Spend
         if (service.UsageData.ExtraUsageUsedDollars is double eUsed && service.UsageData.ExtraUsageLimitDollars is double eLimit)
         {
-            panel.Children.Add(BuildExtraUsageRow(eUsed, eLimit, p));
+            inner.Children.Add(BuildExtraUsageRow(eUsed, eLimit, p));
         }
 
-        // Error / Status Banner
+        // Status / Error Callout with optional inline Sign In CTA
         if (!string.IsNullOrEmpty(service.UsageData.ErrorMessage))
         {
-            var errBox = new Border
-            {
-                Background = p.WarningFillBrush,
-                CornerRadius = new CornerRadius(6),
-                Padding = new Thickness(8, 6, 8, 6),
-                Margin = new Thickness(0, 8, 0, 0),
-                Child = new TextBlock
-                {
-                    Text = "⚠ " + service.UsageData.ErrorMessage,
-                    Foreground = p.WarningTextBrush,
-                    FontSize = 11.5,
-                    TextWrapping = TextWrapping.Wrap
-                }
-            };
-            panel.Children.Add(errBox);
+            inner.Children.Add(BuildErrorBanner(service, p));
         }
 
-        return panel;
+        // Inset floating brand pill accent bar (avoids rounded corner clipping artifacts)
+        var cardGrid = new Grid();
+        cardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
+        cardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        var accentBar = new Border
+        {
+            Width = 3,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(0, 12, 0, 12),
+            Background = brand.Accent,
+            CornerRadius = new CornerRadius(1.5),
+            Opacity = service.UsageData.IsLoggedIn || service.UsageData.Percentage is not null || service.UsageData.WeeklyPercentage is not null ? 0.9 : 0.35
+        };
+        Grid.SetColumn(accentBar, 0);
+        cardGrid.Children.Add(accentBar);
+
+        inner.Margin = new Thickness(11, 12, 14, 12);
+        Grid.SetColumn(inner, 1);
+        cardGrid.Children.Add(inner);
+
+        return new Border
+        {
+            Background = p.CardBackground,
+            BorderBrush = p.BorderBrush,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(11),
+            Child = cardGrid
+        };
     }
 
-    private UIElement BuildProviderHeader(UsageService service, ThemePalette p)
+    private UIElement BuildProviderHeader(UsageService service, ProviderBrandStyle brand, ThemePalette p)
     {
-        var grid = new Grid { Margin = new Thickness(0, 0, 0, 8) };
+        var grid = new Grid { Margin = new Thickness(0, 0, 0, 10) };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var badge = new Border
+        var iconTile = new Border
         {
-            Background = p.SubtleFill,
-            CornerRadius = new CornerRadius(5),
-            Padding = new Thickness(6, 2, 6, 2),
-            Margin = new Thickness(0, 0, 8, 0),
+            Width = 28,
+            Height = 28,
+            CornerRadius = new CornerRadius(8),
+            Background = brand.SoftFill,
+            BorderBrush = brand.SoftBorder,
+            BorderThickness = new Thickness(1),
+            Margin = new Thickness(0, 0, 10, 0),
             VerticalAlignment = VerticalAlignment.Center,
-            Child = new TextBlock
-            {
-                Text = service.Provider.BadgeGlyph,
-                FontSize = 10,
-                FontWeight = FontWeights.Bold,
-                Foreground = p.AccentBrush
-            }
+            Child = Icons.CreateProviderIcon(service.Provider.Id, brand.Accent, 14)
         };
-        Grid.SetColumn(badge, 0);
-        grid.Children.Add(badge);
+        Grid.SetColumn(iconTile, 0);
+        grid.Children.Add(iconTile);
 
         var titleStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         var topRow = new StackPanel { Orientation = Orientation.Horizontal };
         topRow.Children.Add(new TextBlock
         {
             Text = service.Provider.DisplayName,
-            FontSize = 13.5,
+            FontFamily = (FontFamily)FindResource("Font.Display"),
+            FontSize = 14,
             FontWeight = FontWeights.SemiBold,
             Foreground = p.TextPrimary,
             VerticalAlignment = VerticalAlignment.Center
@@ -352,17 +413,19 @@ public partial class TrayPopoverWindow : Window
         {
             topRow.Children.Add(new Border
             {
-                Background = p.SubtleFill,
-                CornerRadius = new CornerRadius(4),
-                Padding = new Thickness(5, 1, 5, 1),
-                Margin = new Thickness(6, 0, 0, 0),
+                Background = brand.SoftFill,
+                BorderBrush = brand.SoftBorder,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(5),
+                Padding = new Thickness(6, 1, 6, 1.5),
+                Margin = new Thickness(7, 0, 0, 0),
                 VerticalAlignment = VerticalAlignment.Center,
                 Child = new TextBlock
                 {
                     Text = service.UsageData.PlanName,
                     FontSize = 10,
-                    FontWeight = FontWeights.Medium,
-                    Foreground = p.TextSecondary
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = brand.Accent
                 }
             });
         }
@@ -374,7 +437,8 @@ public partial class TrayPopoverWindow : Window
             {
                 Text = service.UsageData.Email,
                 FontSize = 10.5,
-                Foreground = p.TextSecondary,
+                Foreground = p.TextTertiary,
+                Margin = new Thickness(0, 1, 0, 0),
                 TextTrimming = TextTrimming.CharacterEllipsis
             });
         }
@@ -386,30 +450,47 @@ public partial class TrayPopoverWindow : Window
         if (service.UsageData.LastUpdated is DateTimeOffset updated)
         {
             var isStale = RelativeTime.IsStale(updated);
-            actions.Children.Add(new TextBlock
+            var pillContent = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            pillContent.Children.Add(new Ellipse
+            {
+                Width = 5,
+                Height = 5,
+                Fill = isStale ? p.WarningBrush : p.SuccessBrush,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 4, 0)
+            });
+            pillContent.Children.Add(new TextBlock
             {
                 Text = RelativeTime.Format(updated),
-                FontSize = 10.5,
-                Foreground = isStale ? p.WarningTextBrush : p.TextSecondary,
+                FontSize = 10,
+                FontWeight = FontWeights.Medium,
+                Foreground = isStale ? p.WarningBrush : p.TextSecondary,
+                VerticalAlignment = VerticalAlignment.Center
+            });
+
+            actions.Children.Add(new Border
+            {
+                Background = isStale ? p.WarningFillBrush : p.SubtleFill,
+                CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(6, 2, 7, 2),
+                Margin = new Thickness(0, 0, 4, 0),
                 VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 6, 0)
+                Child = pillContent
             });
         }
 
-        // Open in browser or embedded usage window
-        var openBtn = CreateSmallIconButton("↗", $"Open {service.Provider.DisplayName}", p, () =>
+        actions.Children.Add(CreateCardActionButton(Icons.ExternalLink, $"Open {service.Provider.DisplayName}", p, () =>
         {
             Hide();
             if (service.IsUsingCliLogin)
                 WindowManager.OpenExternalUrl(service.Provider.UsageUri.AbsoluteUri);
             else
                 _windowManager.OpenUsageWindow(service.Provider, service);
-        });
-        actions.Children.Add(openBtn);
+        }));
 
         if (!service.IsUsingCliLogin && service.UsageData.IsLoggedIn)
         {
-            actions.Children.Add(CreateSmallIconButton("↪", $"Log out of {service.Provider.DisplayName}", p, async () =>
+            actions.Children.Add(CreateCardActionButton(Icons.LogOut, $"Log out of {service.Provider.DisplayName}", p, async () =>
             {
                 await service.LogoutAsync();
                 Render();
@@ -417,7 +498,7 @@ public partial class TrayPopoverWindow : Window
         }
         else if (!service.IsUsingCliLogin && !service.UsageData.IsLoggedIn)
         {
-            actions.Children.Add(CreateSmallIconButton("👤", $"Log in to {service.Provider.DisplayName}", p, () =>
+            actions.Children.Add(CreateCardActionButton(Icons.User, $"Log in to {service.Provider.DisplayName}", p, () =>
             {
                 Hide();
                 _windowManager.OpenUsageWindow(service.Provider, service);
@@ -501,14 +582,22 @@ public partial class TrayPopoverWindow : Window
         Action<string> onSelect,
         ThemePalette p)
     {
-        var grid = new Grid { Margin = new Thickness(0, 0, 0, 8) };
+        var strip = new Border
+        {
+            Background = p.SubtleFill,
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(9, 5, 6, 5),
+            Margin = new Thickness(0, 0, 0, 10)
+        };
+
+        var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         grid.Children.Add(new TextBlock
         {
-            Text = "Tray icon",
-            FontSize = 12,
+            Text = "Tray badge metric",
+            FontSize = 11.5,
             Foreground = p.TextSecondary,
             VerticalAlignment = VerticalAlignment.Center
         });
@@ -517,21 +606,29 @@ public partial class TrayPopoverWindow : Window
         var pickerPopup = new Popup
         {
             Placement = PlacementMode.Bottom,
+            VerticalOffset = 4,
             StaysOpen = false,
             AllowsTransparency = true
         };
 
-        var pickerBtn = new Button
+        var btnContent = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        btnContent.Children.Add(new TextBlock
         {
-            Content = $"{currentLabel} ▾",
+            Text = currentLabel,
             FontSize = 11.5,
             FontWeight = FontWeights.SemiBold,
-            Padding = new Thickness(10, 3, 10, 3),
-            Background = p.CardBackground,
             Foreground = p.TextPrimary,
+            Margin = new Thickness(0, 0, 5, 0)
+        });
+        btnContent.Children.Add(Icons.CreateStrokeIcon(Icons.ChevronDown, p.TextSecondary, 11, 2.0));
+
+        var pickerBtn = new Button
+        {
+            Style = (Style)FindResource("FluentPillButton"),
+            Content = btnContent,
+            Padding = new Thickness(9, 3, 7, 3),
+            Background = p.CardBackground,
             BorderBrush = p.BorderBrush,
-            BorderThickness = new Thickness(1),
-            Cursor = Cursors.Hand,
             ToolTip = help
         };
         pickerPopup.PlacementTarget = pickerBtn;
@@ -540,29 +637,39 @@ public partial class TrayPopoverWindow : Window
         foreach (var (id, label) in options)
         {
             var isChosen = id == selectedId;
-            var itemBtn = CreatePopupMenuItem((isChosen ? "✓ " : "   ") + label, p, () =>
+            menuPanel.Children.Add(CreateCheckMenuItem(label, isChosen, p, () =>
             {
                 pickerPopup.IsOpen = false;
                 onSelect(id);
-            });
-            menuPanel.Children.Add(itemBtn);
+            }));
         }
-        pickerPopup.Child = new Border
+
+        var popupCard = new Border
         {
-            Background = p.CardBackground,
-            BorderBrush = p.BorderBrush,
+            Background = p.ElevatedSurface,
+            BorderBrush = p.WindowBorder,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8),
+            CornerRadius = new CornerRadius(10),
+            Margin = new Thickness(6),
             Padding = new Thickness(4),
-            MinWidth = 160,
+            MinWidth = 176,
             Child = menuPanel
         };
+        popupCard.Effect = new System.Windows.Media.Effects.DropShadowEffect
+        {
+            BlurRadius = 16,
+            ShadowDepth = 4,
+            Opacity = 0.38,
+            Color = Colors.Black
+        };
+        pickerPopup.Child = popupCard;
 
         pickerBtn.Click += (_, _) => pickerPopup.IsOpen = !pickerPopup.IsOpen;
         Grid.SetColumn(pickerBtn, 1);
         grid.Children.Add(pickerBtn);
         grid.Children.Add(pickerPopup);
-        return grid;
+        strip.Child = grid;
+        return strip;
     }
 
     private UIElement BuildUsageRow(
@@ -577,35 +684,46 @@ public partial class TrayPopoverWindow : Window
         var config = AppConfig.Shared;
         var stack = new StackPanel
         {
-            Margin = new Thickness(0, 0, 0, 9),
-            Opacity = isUnavailable ? 0.55 : 1.0
+            Margin = new Thickness(0, 0, 0, 10),
+            Opacity = isUnavailable ? 0.52 : 1.0
         };
 
         var tooltip = isUnavailable ? (unavailableHelp ?? "Unavailable: weekly limit reached") : activeHelp;
         if (!string.IsNullOrEmpty(tooltip))
             stack.ToolTip = tooltip;
 
-        var header = new Grid { Margin = new Thickness(0, 0, 0, 4) };
+        var header = new Grid { Margin = new Thickness(0, 0, 0, 5) };
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var left = new WrapPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        var left = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         left.Children.Add(new TextBlock
         {
             Text = title,
             FontSize = 12.5,
+            FontWeight = FontWeights.Medium,
             Foreground = isUnavailable ? p.TextSecondary : p.TextPrimary,
-            Margin = new Thickness(0, 0, 6, 0)
+            VerticalAlignment = VerticalAlignment.Center
         });
+
         if (!string.IsNullOrEmpty(resetTime))
         {
-            left.Children.Add(new TextBlock
+            var resetPill = new StackPanel
             {
-                Text = $"resets in {resetTime}",
-                FontSize = 11,
-                Foreground = p.TextSecondary,
-                VerticalAlignment = VerticalAlignment.Bottom
+                Orientation = Orientation.Horizontal,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(7, 0, 0, 0)
+            };
+            resetPill.Children.Add(Icons.CreateStrokeIcon(Icons.Clock, p.TextTertiary, 10, 1.9));
+            resetPill.Children.Add(new TextBlock
+            {
+                Text = resetTime,
+                FontSize = 10.5,
+                Foreground = p.TextTertiary,
+                Margin = new Thickness(3, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center
             });
+            left.Children.Add(resetPill);
         }
         Grid.SetColumn(left, 0);
         header.Children.Add(left);
@@ -613,29 +731,30 @@ public partial class TrayPopoverWindow : Window
         var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         if (!isUnavailable && percentage is int pctHigh && pctHigh >= config.RedThreshold)
         {
-            right.Children.Add(new TextBlock
+            var warnIcon = Icons.CreateStrokeIcon(Icons.AlertTriangle, p.DangerBrush, 12.5, 2.0);
+            if (warnIcon is FrameworkElement fe)
             {
-                Text = "▲",
-                FontSize = 10,
-                Foreground = new SolidColorBrush(Color.FromRgb(0xEF, 0x44, 0x44)),
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 4, 0),
-                ToolTip = "Usage is high"
-            });
+                fe.Margin = new Thickness(0, 0, 5, 0);
+                fe.ToolTip = "Usage is high";
+            }
+            right.Children.Add(warnIcon);
         }
 
         var valueText = percentage is int pctVal ? $"{pctVal}%" : (isUnavailable ? "Disabled" : "--");
         Brush valueColor = isUnavailable
             ? p.TextSecondary
-            : (percentage is not null ? new SolidColorBrush(config.ColorForPercentage(percentage)) : p.TextSecondary);
+            : (percentage is not null
+                ? new SolidColorBrush(config.AdaptiveColorForPercentage(percentage, p.IsDark))
+                : p.TextTertiary);
 
         right.Children.Add(new TextBlock
         {
             Text = valueText,
-            FontSize = 13.5,
-            FontWeight = FontWeights.SemiBold,
-            FontFamily = new FontFamily("Cascadia Mono, Segoe UI"),
-            Foreground = valueColor
+            FontSize = 13,
+            FontWeight = FontWeights.Bold,
+            FontFamily = (FontFamily)FindResource("Font.Mono"),
+            Foreground = valueColor,
+            VerticalAlignment = VerticalAlignment.Center
         });
         Grid.SetColumn(right, 1);
         header.Children.Add(right);
@@ -650,9 +769,8 @@ public partial class TrayPopoverWindow : Window
 
     private static UIElement BuildProgressBar(int percentage, bool isUnavailable, AppConfig config, ThemePalette p)
     {
-        const double fullWidth = 346.0;
+        const double barHeight = 7.0;
         var clamped = Math.Clamp(percentage, 0, 100);
-        var fillWidth = Math.Max(8.0, fullWidth * clamped / 100.0);
 
         Brush fillBrush;
         if (isUnavailable)
@@ -665,55 +783,109 @@ public partial class TrayPopoverWindow : Window
             fillBrush = new LinearGradientBrush(start, end, 0);
         }
 
-        var track = new Border
+        var root = new Grid { Height = barHeight };
+
+        // Full-width responsive track
+        root.Children.Add(new Border
         {
-            Height = 8,
-            CornerRadius = new CornerRadius(4),
-            Background = p.ProgressTrackBrush,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            Child = new Border
-            {
-                Height = 8,
-                Width = fillWidth,
-                CornerRadius = new CornerRadius(4),
-                Background = fillBrush,
-                HorizontalAlignment = HorizontalAlignment.Left
-            }
+            Height = barHeight,
+            CornerRadius = new CornerRadius(barHeight / 2.0),
+            Background = p.ProgressTrackBrush
+        });
+
+        // Responsive proportional fill bar with guaranteed minimum nub width
+        var fillGrid = new Grid { Height = barHeight };
+        fillGrid.ColumnDefinitions.Add(new ColumnDefinition
+        {
+            Width = new GridLength(Math.Max(0.001, clamped), GridUnitType.Star),
+            MinWidth = clamped == 0 ? 6.0 : 8.0
+        });
+        fillGrid.ColumnDefinitions.Add(new ColumnDefinition
+        {
+            Width = new GridLength(Math.Max(0.0, 100 - clamped), GridUnitType.Star)
+        });
+
+        var fillBar = new Border
+        {
+            Height = barHeight,
+            CornerRadius = new CornerRadius(barHeight / 2.0),
+            Background = fillBrush
         };
-        return track;
+        Grid.SetColumn(fillBar, 0);
+        fillGrid.Children.Add(fillBar);
+        root.Children.Add(fillGrid);
+
+        // Responsive threshold tick markers aligned to exact YellowThreshold% and RedThreshold%
+        var y = Math.Clamp(config.YellowThreshold, 1, 98);
+        var r = Math.Clamp(config.RedThreshold, y + 1, 99);
+        var tickGrid = new Grid { Height = barHeight, IsHitTestVisible = false };
+        tickGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(y, GridUnitType.Star) });
+        tickGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(r - y, GridUnitType.Star) });
+        tickGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100 - r, GridUnitType.Star) });
+
+        var yTick = new Border { Width = 1, Height = barHeight, Background = p.ThresholdTickBrush, HorizontalAlignment = HorizontalAlignment.Right };
+        Grid.SetColumn(yTick, 0);
+        tickGrid.Children.Add(yTick);
+
+        var rTick = new Border { Width = 1, Height = barHeight, Background = p.ThresholdTickBrush, HorizontalAlignment = HorizontalAlignment.Right };
+        Grid.SetColumn(rTick, 1);
+        tickGrid.Children.Add(rTick);
+
+        root.Children.Add(tickGrid);
+        return root;
     }
 
-    private UIElement BuildResetsRow(int resets, UsageService service, ThemePalette p)
+    private UIElement BuildResetsBlock(int resets, UsageService service, ThemePalette p)
     {
-        var grid = new Grid { Margin = new Thickness(0, 2, 0, 4) };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var container = new Border
+        {
+            Background = p.SubtleFill,
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(10, 7, 10, 7),
+            Margin = new Thickness(0, 2, 0, 8)
+        };
+
+        var stack = new StackPanel();
+        var header = new Grid();
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         var left = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        left.Children.Add(new TextBlock { Text = "Resets", FontSize = 12.5, Foreground = p.TextPrimary, Margin = new Thickness(0, 0, 6, 0) });
         left.Children.Add(new TextBlock
         {
-            Text = resets.ToString(),
-            FontSize = 13.5,
-            FontWeight = FontWeights.SemiBold,
-            FontFamily = new FontFamily("Cascadia Mono, Segoe UI"),
-            Foreground = p.TextPrimary
+            Text = "Available resets",
+            FontSize = 12,
+            FontWeight = FontWeights.Medium,
+            Foreground = p.TextPrimary,
+            VerticalAlignment = VerticalAlignment.Center
+        });
+        left.Children.Add(new Border
+        {
+            Background = resets > 0 ? p.AccentFillBrush : p.SubtleFill,
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(7, 1, 7, 1),
+            Margin = new Thickness(7, 0, 0, 0),
+            Child = new TextBlock
+            {
+                Text = resets.ToString(),
+                FontSize = 11,
+                FontWeight = FontWeights.Bold,
+                FontFamily = (FontFamily)FindResource("Font.Mono"),
+                Foreground = resets > 0 ? p.AccentBrush : p.TextSecondary
+            }
         });
         Grid.SetColumn(left, 0);
-        grid.Children.Add(left);
+        header.Children.Add(left);
 
         if (resets > 0)
         {
             var btn = new Button
             {
+                Style = (Style)FindResource("FluentPillButton"),
                 Content = "Open Reset UI",
                 FontSize = 11,
-                Padding = new Thickness(8, 2, 8, 2),
-                Background = p.CardBackground,
-                Foreground = p.TextPrimary,
-                BorderBrush = p.BorderBrush,
-                BorderThickness = new Thickness(1),
-                Cursor = Cursors.Hand
+                Padding = new Thickness(9, 3, 9, 3),
+                Background = p.CardBackground
             };
             btn.Click += (_, _) =>
             {
@@ -721,65 +893,79 @@ public partial class TrayPopoverWindow : Window
                 _windowManager.OpenUsageWindow(service.Provider, service);
             };
             Grid.SetColumn(btn, 1);
-            grid.Children.Add(btn);
+            header.Children.Add(btn);
         }
 
-        return grid;
-    }
+        stack.Children.Add(header);
 
-    private static UIElement BuildResetDetailRow(UsageReset reset, ThemePalette p)
-    {
-        var grid = new Grid { Margin = new Thickness(0, 0, 0, 4) };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        grid.Children.Add(new TextBlock
+        foreach (var reset in service.UsageData.Resets)
         {
-            Text = reset.Title ?? "Reset",
-            FontSize = 11.5,
-            Foreground = p.TextPrimary
-        });
-        if (!string.IsNullOrEmpty(reset.Expires))
-        {
-            var exp = new TextBlock
+            var row = new Grid { Margin = new Thickness(0, 5, 0, 0) };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.Children.Add(new TextBlock { Text = reset.Title ?? "Reset", FontSize = 11, Foreground = p.TextSecondary });
+            if (!string.IsNullOrEmpty(reset.Expires))
             {
-                Text = $"Expires {reset.Expires}",
-                FontSize = 11.5,
-                Foreground = p.TextSecondary
-            };
-            Grid.SetColumn(exp, 1);
-            grid.Children.Add(exp);
+                var exp = new TextBlock { Text = $"Expires {reset.Expires}", FontSize = 11, Foreground = p.TextTertiary };
+                Grid.SetColumn(exp, 1);
+                row.Children.Add(exp);
+            }
+            stack.Children.Add(row);
         }
-        return grid;
+
+        container.Child = stack;
+        return container;
     }
 
     private UIElement BuildCreditsRow(double used, double limit, ThemePalette p)
     {
         var stack = new StackPanel { Margin = new Thickness(0, 2, 0, 6) };
         stack.Children.Add(BuildUsageRow("Credits", CreditUsage.Percentage(used, limit), null, false, null, null, p));
-        stack.Children.Add(new TextBlock { Text = CreditUsage.Summary(used, limit), FontSize = 11.5, Foreground = p.TextPrimary });
-        stack.Children.Add(new TextBlock { Text = CreditUsage.EstimatedSpend(used), FontSize = 11.5, Foreground = p.TextSecondary, Margin = new Thickness(0, 1, 0, 0) });
+        stack.Children.Add(new TextBlock
+        {
+            Text = $"{CreditUsage.Summary(used, limit)}  ·  {CreditUsage.EstimatedSpend(used)}",
+            FontSize = 11,
+            Foreground = p.TextSecondary,
+            Margin = new Thickness(0, -4, 0, 0),
+            TextWrapping = TextWrapping.Wrap
+        });
         return stack;
     }
 
-    private static UIElement BuildOnDemandRow(double usedDollars, ThemePalette p)
+    private UIElement BuildOnDemandRow(double usedDollars, ThemePalette p)
     {
-        var grid = new Grid { Margin = new Thickness(0, 2, 0, 6) };
+        var tile = new Border
+        {
+            Background = p.SubtleFill,
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(10, 7, 10, 7),
+            Margin = new Thickness(0, 2, 0, 4)
+        };
+
+        var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        grid.Children.Add(new TextBlock { Text = "On-demand", FontSize = 12.5, Foreground = p.TextPrimary });
+        grid.Children.Add(new TextBlock
+        {
+            Text = "On-demand spend",
+            FontSize = 12,
+            Foreground = p.TextSecondary,
+            VerticalAlignment = VerticalAlignment.Center
+        });
         var val = new TextBlock
         {
             Text = OnDemandUsage.Format(usedDollars),
-            FontSize = 13.5,
-            FontWeight = FontWeights.SemiBold,
-            FontFamily = new FontFamily("Cascadia Mono, Segoe UI"),
-            Foreground = p.TextPrimary
+            FontSize = 13,
+            FontWeight = FontWeights.Bold,
+            FontFamily = (FontFamily)FindResource("Font.Mono"),
+            Foreground = p.TextPrimary,
+            VerticalAlignment = VerticalAlignment.Center
         };
         Grid.SetColumn(val, 1);
         grid.Children.Add(val);
-        return grid;
+        tile.Child = grid;
+        return tile;
     }
 
     private UIElement BuildExtraUsageRow(double used, double limit, ThemePalette p)
@@ -789,24 +975,81 @@ public partial class TrayPopoverWindow : Window
         stack.Children.Add(new TextBlock
         {
             Text = $"{OnDemandUsage.Format(used)} spent of {OnDemandUsage.Format(limit)} monthly limit",
-            FontSize = 11.5,
-            Foreground = p.TextSecondary
+            FontSize = 11,
+            Foreground = p.TextSecondary,
+            Margin = new Thickness(0, -4, 0, 0)
         });
         return stack;
     }
 
-    private static Button CreateSmallIconButton(string glyph, string tooltip, ThemePalette p, Action onClick)
+    private UIElement BuildErrorBanner(UsageService service, ThemePalette p)
+    {
+        var canInlineSignIn = !service.IsUsingCliLogin && !service.UsageData.IsLoggedIn && !service.Provider.ReadsGeminiLogin;
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var icon = Icons.CreateStrokeIcon(Icons.AlertTriangle, p.WarningBrush, 13, 1.9);
+        if (icon is FrameworkElement fe)
+        {
+            fe.VerticalAlignment = VerticalAlignment.Top;
+            fe.Margin = new Thickness(0, 1, 8, 0);
+        }
+        Grid.SetColumn(icon, 0);
+        grid.Children.Add(icon);
+
+        var msg = new TextBlock
+        {
+            Text = service.UsageData.ErrorMessage,
+            Foreground = p.WarningBrush,
+            FontSize = 11.5,
+            TextWrapping = TextWrapping.Wrap,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        Grid.SetColumn(msg, 1);
+        grid.Children.Add(msg);
+
+        if (canInlineSignIn)
+        {
+            var signInBtn = new Button
+            {
+                Style = (Style)FindResource("FluentPillButton"),
+                Content = "Sign in",
+                FontSize = 11,
+                FontWeight = FontWeights.SemiBold,
+                Padding = new Thickness(9, 3, 9, 3),
+                Margin = new Thickness(8, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                Background = p.CardBackground
+            };
+            signInBtn.Click += (_, _) =>
+            {
+                Hide();
+                _windowManager.OpenUsageWindow(service.Provider, service);
+            };
+            Grid.SetColumn(signInBtn, 2);
+            grid.Children.Add(signInBtn);
+        }
+
+        return new Border
+        {
+            Background = p.WarningFillBrush,
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(10, 7, 10, 7),
+            Margin = new Thickness(0, 4, 0, 0),
+            Child = grid
+        };
+    }
+
+    private Button CreateCardActionButton(Geometry icon, string tooltip, ThemePalette p, Action onClick)
     {
         var btn = new Button
         {
-            Content = glyph,
-            Width = 24,
-            Height = 22,
-            FontSize = 11.5,
-            Background = Brushes.Transparent,
-            Foreground = p.TextSecondary,
-            BorderThickness = new Thickness(0),
-            Cursor = Cursors.Hand,
+            Style = (Style)FindResource("FluentIconButton"),
+            Content = Icons.CreateStrokeIcon(icon, p.TextSecondary, 13, 1.85),
+            Width = 26,
+            Height = 26,
             ToolTip = tooltip,
             Margin = new Thickness(2, 0, 0, 0)
         };
@@ -814,20 +1057,61 @@ public partial class TrayPopoverWindow : Window
         return btn;
     }
 
-    private static Button CreatePopupMenuItem(string label, ThemePalette p, Action onClick, bool isEnabled = true)
+    private Button CreatePopupMenuItem(string label, Geometry? icon, ThemePalette p, Action onClick, bool isEnabled = true)
     {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        if (icon is not null)
+        {
+            var ic = Icons.CreateStrokeIcon(icon, p.TextSecondary, 13.5, 1.8);
+            if (ic is FrameworkElement fe) fe.Margin = new Thickness(0, 0, 10, 0);
+            row.Children.Add(ic);
+        }
+        row.Children.Add(new TextBlock
+        {
+            Text = label,
+            FontSize = 12,
+            Foreground = p.TextPrimary,
+            VerticalAlignment = VerticalAlignment.Center
+        });
+
         var btn = new Button
         {
-            Content = label,
+            Style = (Style)FindResource("FluentMenuItem"),
+            Content = row,
+            IsEnabled = isEnabled
+        };
+        btn.Click += (_, _) => onClick();
+        return btn;
+    }
+
+    private Button CreateCheckMenuItem(string label, bool isChecked, ThemePalette p, Action onClick)
+    {
+        var row = new Grid();
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(18) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        if (isChecked)
+        {
+            var chk = Icons.CreateStrokeIcon(Icons.Check, p.AccentBrush, 12, 2.2);
+            Grid.SetColumn(chk, 0);
+            row.Children.Add(chk);
+        }
+
+        var text = new TextBlock
+        {
+            Text = label,
             FontSize = 12,
-            Padding = new Thickness(10, 6, 10, 6),
-            HorizontalContentAlignment = HorizontalAlignment.Left,
-            Background = Brushes.Transparent,
-            Foreground = isEnabled ? p.TextPrimary : p.TextSecondary,
-            Opacity = isEnabled ? 1.0 : 0.45,
-            BorderThickness = new Thickness(0),
-            IsEnabled = isEnabled,
-            Cursor = isEnabled ? Cursors.Hand : Cursors.Arrow
+            FontWeight = isChecked ? FontWeights.SemiBold : FontWeights.Normal,
+            Foreground = isChecked ? p.AccentBrush : p.TextPrimary,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        Grid.SetColumn(text, 1);
+        row.Children.Add(text);
+
+        var btn = new Button
+        {
+            Style = (Style)FindResource("FluentMenuItem"),
+            Content = row
         };
         btn.Click += (_, _) => onClick();
         return btn;
@@ -858,22 +1142,43 @@ public partial class TrayPopoverWindow : Window
         var p = ThemeHelper.CurrentPalette();
         PlatformsPopupPanel.Children.Clear();
 
+        PlatformsPopupPanel.Children.Add(new TextBlock
+        {
+            Text = "VISIBLE PLATFORMS",
+            FontSize = 10,
+            FontWeight = FontWeights.Bold,
+            Foreground = p.TextTertiary,
+            Margin = new Thickness(2, 0, 0, 8)
+        });
+
         foreach (var svc in _providers.Services)
         {
             var isVis = _providers.IsVisible(svc.Provider.Id);
             var isLastVisible = isVis && _providers.VisibleServices.Count == 1;
-            var cb = new CheckBox
+            var brand = ThemeHelper.BrandFor(svc.Provider.Id, p.IsDark);
+
+            var labelRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            labelRow.Children.Add(Icons.CreateProviderIcon(svc.Provider.Id, brand.Accent, 13));
+            labelRow.Children.Add(new TextBlock
             {
-                Content = svc.Provider.DisplayName,
+                Text = svc.Provider.DisplayName,
+                FontSize = 12.5,
+                Foreground = p.TextPrimary,
+                Margin = new Thickness(8, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            });
+
+            var toggle = new CheckBox
+            {
+                Style = (Style)FindResource("FluentToggleSwitch"),
+                Content = labelRow,
                 IsChecked = isVis,
                 IsEnabled = !isLastVisible,
-                Foreground = p.TextPrimary,
-                FontSize = 12,
-                Margin = new Thickness(2, 4, 2, 4)
+                Margin = new Thickness(2, 5, 2, 5)
             };
-            cb.Checked += (_, _) => { _providers.SetProviderVisible(true, svc.Provider.Id); Render(); };
-            cb.Unchecked += (_, _) => { _providers.SetProviderVisible(false, svc.Provider.Id); Render(); };
-            PlatformsPopupPanel.Children.Add(cb);
+            toggle.Checked += (_, _) => { _providers.SetProviderVisible(true, svc.Provider.Id); Render(); };
+            toggle.Unchecked += (_, _) => { _providers.SetProviderVisible(false, svc.Provider.Id); Render(); };
+            PlatformsPopupPanel.Children.Add(toggle);
         }
 
         PlatformsPopup.IsOpen = !PlatformsPopup.IsOpen;
@@ -889,10 +1194,10 @@ public partial class TrayPopoverWindow : Window
         {
             Height = 1,
             Background = p.DividerBrush,
-            Margin = new Thickness(6, 4, 6, 4)
+            Margin = new Thickness(8, 4, 8, 4)
         });
 
-        MorePopupPanel.Children.Add(CreatePopupMenuItem("Model Price Cheat Sheet…", p, () =>
+        MorePopupPanel.Children.Add(CreatePopupMenuItem("Model Price Cheat Sheet…", Icons.DollarCircle, p, () =>
         {
             MorePopup.IsOpen = false;
             Hide();
@@ -900,13 +1205,13 @@ public partial class TrayPopoverWindow : Window
         }));
         AddDivider();
 
-        MorePopupPanel.Children.Add(CreatePopupMenuItem("Settings…", p, () =>
+        MorePopupPanel.Children.Add(CreatePopupMenuItem("Settings…", Icons.Settings, p, () =>
         {
             MorePopup.IsOpen = false;
             Hide();
             _windowManager.ShowSettings();
         }));
-        MorePopupPanel.Children.Add(CreatePopupMenuItem("Check for Updates…", p, () =>
+        MorePopupPanel.Children.Add(CreatePopupMenuItem("Check for Updates…", Icons.Download, p, () =>
         {
             MorePopup.IsOpen = false;
             Hide();
@@ -914,18 +1219,18 @@ public partial class TrayPopoverWindow : Window
         }));
         AddDivider();
 
-        MorePopupPanel.Children.Add(CreatePopupMenuItem("Show Debug Info", p, () =>
+        MorePopupPanel.Children.Add(CreatePopupMenuItem("Show Debug Info", Icons.Bug, p, () =>
         {
             MorePopup.IsOpen = false;
             Hide();
             _windowManager.ShowDebugInfo(_providers.CombinedDebugInfo);
         }));
-        MorePopupPanel.Children.Add(CreatePopupMenuItem("Copy Debug Info", p, () =>
+        MorePopupPanel.Children.Add(CreatePopupMenuItem("Copy Debug Info", Icons.Copy, p, () =>
         {
             MorePopup.IsOpen = false;
             try { Clipboard.SetText(_providers.CombinedDebugInfo); } catch { }
         }));
-        MorePopupPanel.Children.Add(CreatePopupMenuItem("Clear Cache", p, async () =>
+        MorePopupPanel.Children.Add(CreatePopupMenuItem("Clear Cache", Icons.Trash, p, async () =>
         {
             MorePopup.IsOpen = false;
             await _providers.ClearAllCachesAsync();
@@ -936,7 +1241,7 @@ public partial class TrayPopoverWindow : Window
         foreach (var svc in _providers.Services)
         {
             var canLogOut = CanLogOutFromMenu(svc);
-            MorePopupPanel.Children.Add(CreatePopupMenuItem($"Log Out of {svc.Provider.DisplayName}", p, async () =>
+            MorePopupPanel.Children.Add(CreatePopupMenuItem($"Log Out of {svc.Provider.DisplayName}", Icons.LogOut, p, async () =>
             {
                 MorePopup.IsOpen = false;
                 await svc.LogoutAsync();
@@ -945,7 +1250,7 @@ public partial class TrayPopoverWindow : Window
         }
 
         var canLogOutAny = _providers.Services.Any(CanLogOutFromMenu);
-        MorePopupPanel.Children.Add(CreatePopupMenuItem("Log Out of All Platforms", p, async () =>
+        MorePopupPanel.Children.Add(CreatePopupMenuItem("Log Out of All Platforms", Icons.LogOut, p, async () =>
         {
             MorePopup.IsOpen = false;
             await _providers.LogoutAllAsync();
@@ -953,7 +1258,7 @@ public partial class TrayPopoverWindow : Window
         }, canLogOutAny));
 
         AddDivider();
-        MorePopupPanel.Children.Add(CreatePopupMenuItem($"About v{UpdateService.CurrentVersionString}", p, () =>
+        MorePopupPanel.Children.Add(CreatePopupMenuItem($"About v{UpdateService.CurrentVersionString}", Icons.Info, p, () =>
         {
             MorePopup.IsOpen = false;
             Hide();
