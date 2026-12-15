@@ -80,6 +80,63 @@ public sealed class UsageProvidersAndPolicyTests
     }
 
     [Fact]
+    public void UsageProviders_ClaudeAndCodexSessionWeeklyToggleAndPersistence()
+    {
+        Assert.Equal("Session", UsageProvider.Claude.PrimaryLabel);
+        Assert.Equal("Weekly", UsageProvider.Claude.SecondaryLabel);
+        Assert.Equal("Session", UsageProvider.Codex.PrimaryLabel);
+        Assert.Equal("Weekly", UsageProvider.Codex.SecondaryLabel);
+        Assert.Equal("Session", UsageProvider.Gemini.PrimaryLabel);
+        Assert.Equal(["session", "weekly"], UsageProviders.MetricOptionsFor("claude").Select(o => o.Id));
+        Assert.Equal(["session", "weekly"], UsageProviders.MetricOptionsFor("codex").Select(o => o.Id));
+        Assert.Equal(["other", "cursor", "ondemand"], UsageProviders.MetricOptionsFor("cursor").Select(o => o.Id));
+        Assert.Equal(["session", "weekly", "claudeGPTSession", "claudeGPTWeekly"], UsageProviders.MetricOptionsFor("gemini").Select(o => o.Id));
+
+        var store = new InMemorySettingsStore();
+        using var providers = new UsageProviders(UsageProvider.All, store, enableAutoRefresh: false, enableWebView: false);
+
+        var claude = providers.Services.First(s => s.Provider.Id == "claude");
+        claude.UsageData.Percentage = 34;
+        claude.UsageData.WeeklyPercentage = 68;
+
+        Assert.Equal("session", providers.ClaudeTrayMetricId);
+        Assert.Equal("session", providers.TrayMetricIdFor("claude"));
+        Assert.Equal("34%", providers.TrayDisplayFor(claude));
+        Assert.Equal(34, providers.TrayNumericPercentageFor(claude));
+
+        providers.SetTrayMetric("claude", "weekly");
+        Assert.Equal("weekly", providers.ClaudeTrayMetricId);
+        Assert.Equal("68%", providers.TrayDisplayFor(claude));
+        Assert.Equal(68, providers.TrayNumericPercentageFor(claude));
+        Assert.Equal("claude", providers.SelectedTrayProviderId);
+
+        providers.SetTrayMetric("claude", "bogus");
+        Assert.Equal("weekly", providers.ClaudeTrayMetricId);
+
+        var codex = providers.Services.First(s => s.Provider.Id == "codex");
+        codex.UsageData.Percentage = 25;
+        codex.UsageData.WeeklyPercentage = 78;
+
+        Assert.Equal("session", providers.CodexTrayMetricId);
+        Assert.Equal("25%", providers.TrayDisplayFor(codex));
+
+        providers.SetTrayMetric("codex", "weekly");
+        Assert.Equal("weekly", providers.CodexTrayMetricId);
+        Assert.Equal("78%", providers.TrayDisplayFor(codex));
+        Assert.Equal("codex", providers.SelectedTrayProviderId);
+
+        codex.UsageData.WeeklyPercentage = null;
+        Assert.Equal("--", providers.TrayDisplayFor(codex));
+
+        providers.SetTrayMetric("codex", "bogus");
+        Assert.Equal("weekly", providers.CodexTrayMetricId);
+
+        using var restored = new UsageProviders(UsageProvider.All, store, enableAutoRefresh: false, enableWebView: false);
+        Assert.Equal("weekly", restored.ClaudeTrayMetricId);
+        Assert.Equal("weekly", restored.CodexTrayMetricId);
+    }
+
+    [Fact]
     public void WebViewNavigationPolicy_EnforcesHttpsAndHostAllowlists()
     {
         var claude = new WebViewNavigationPolicy(UsageProvider.Claude);
