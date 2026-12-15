@@ -12,8 +12,16 @@ public sealed class UsageProviders : INotifyPropertyChanged, IDisposable
 {
     public const string SelectionKey = "menuBarProviderID";
     public const string HiddenKey = "hiddenProviderIDs";
+    public const string ClaudeMetricKey = "claudeMenuBarMetricID";
+    public const string CodexMetricKey = "codexMenuBarMetricID";
     public const string CursorMetricKey = "cursorMenuBarMetricID";
     public const string GeminiMetricKey = "geminiMenuBarMetricID";
+
+    public static IReadOnlyList<(string Id, string Label)> SessionWeeklyMetricOptions { get; } =
+    [
+        ("session", "Session"),
+        ("weekly", "Weekly")
+    ];
 
     public static IReadOnlyList<(string Id, string Label)> CursorMetricOptions { get; } =
     [
@@ -44,9 +52,19 @@ public sealed class UsageProviders : INotifyPropertyChanged, IDisposable
         return list;
     }
 
+    public static IReadOnlyList<(string Id, string Label)> MetricOptionsFor(string providerId, UsageData? data = null) =>
+        providerId switch
+        {
+            "cursor" => CursorMetricOptions,
+            "gemini" => GeminiMetricOptionsFor(data ?? new UsageData()),
+            _ => SessionWeeklyMetricOptions
+        };
+
     private readonly ISettingsStore _store;
     private readonly HashSet<string> _hiddenProviderIds;
     private string _selectedProviderId;
+    private string _claudeMetricId;
+    private string _codexMetricId;
     private string _cursorMetricId;
     private string _geminiMetricId;
 
@@ -82,6 +100,16 @@ public sealed class UsageProviders : INotifyPropertyChanged, IDisposable
         if (providerList.Count > 0 && hidden.Count >= providerList.Count)
             hidden.Remove(providerList[0].Id);
 
+        var savedClaudeMetric = _store.GetString(ClaudeMetricKey);
+        var initialClaudeMetric = SessionWeeklyMetricOptions.Any(o => o.Id == savedClaudeMetric)
+            ? savedClaudeMetric!
+            : "session";
+
+        var savedCodexMetric = _store.GetString(CodexMetricKey);
+        var initialCodexMetric = SessionWeeklyMetricOptions.Any(o => o.Id == savedCodexMetric)
+            ? savedCodexMetric!
+            : "session";
+
         var savedMetric = _store.GetString(CursorMetricKey);
         var migratedMetric = savedMetric is "included" or "grokbot" ? "other" : savedMetric;
         var initialCursorMetric = CursorMetricOptions.Any(o => o.Id == migratedMetric)
@@ -102,6 +130,8 @@ public sealed class UsageProviders : INotifyPropertyChanged, IDisposable
 
         _selectedProviderId = initialSelection;
         _hiddenProviderIds = hidden;
+        _claudeMetricId = initialClaudeMetric;
+        _codexMetricId = initialCodexMetric;
         _cursorMetricId = initialCursorMetric;
         _geminiMetricId = initialGeminiMetric;
 
@@ -142,8 +172,19 @@ public sealed class UsageProviders : INotifyPropertyChanged, IDisposable
     }
 
     public IReadOnlySet<string> HiddenProviderIds => _hiddenProviderIds;
+    public string ClaudeTrayMetricId => _claudeMetricId;
+    public string CodexTrayMetricId => _codexMetricId;
     public string CursorTrayMetricId => _cursorMetricId;
     public string GeminiTrayMetricId => _geminiMetricId;
+
+    public string TrayMetricIdFor(string providerId) => providerId switch
+    {
+        "claude" => _claudeMetricId,
+        "codex" => _codexMetricId,
+        "cursor" => _cursorMetricId,
+        "gemini" => _geminiMetricId,
+        _ => "session"
+    };
 
     public IReadOnlyList<UsageService> VisibleServices =>
         Services.Where(s => !_hiddenProviderIds.Contains(s.Provider.Id)).ToList();
@@ -183,33 +224,48 @@ public sealed class UsageProviders : INotifyPropertyChanged, IDisposable
         NotifyChanged();
     }
 
-    public void SetCursorTrayMetric(string metricId)
+    public void SetTrayMetric(string providerId, string metricId)
     {
-        if (!CursorMetricOptions.Any(o => o.Id == metricId)) return;
-        _cursorMetricId = metricId;
-        _store.SetString(CursorMetricKey, metricId);
-        _selectedProviderId = UsageProvider.Cursor.Id;
+        var data = Services.FirstOrDefault(s => s.Provider.Id == providerId)?.UsageData ?? new UsageData();
+        if (!MetricOptionsFor(providerId, data).Any(o => o.Id == metricId)) return;
+
+        switch (providerId)
+        {
+            case "claude":
+                _claudeMetricId = metricId;
+                _store.SetString(ClaudeMetricKey, metricId);
+                break;
+            case "codex":
+                _codexMetricId = metricId;
+                _store.SetString(CodexMetricKey, metricId);
+                break;
+            case "cursor":
+                _cursorMetricId = metricId;
+                _store.SetString(CursorMetricKey, metricId);
+                break;
+            case "gemini":
+                _geminiMetricId = metricId;
+                _store.SetString(GeminiMetricKey, metricId);
+                break;
+            default:
+                return;
+        }
+
+        _selectedProviderId = providerId;
         _store.SetString(SelectionKey, _selectedProviderId);
         NotifyChanged();
     }
 
-    public void SetGeminiTrayMetric(string metricId)
-    {
-        var geminiData = Services.FirstOrDefault(s => s.Provider.Id == UsageProvider.Gemini.Id)?.UsageData ?? new UsageData();
-        var validOptions = GeminiMetricOptionsFor(geminiData);
-        if (!validOptions.Any(o => o.Id == metricId)) return;
-        _geminiMetricId = metricId;
-        _store.SetString(GeminiMetricKey, metricId);
-        _selectedProviderId = UsageProvider.Gemini.Id;
-        _store.SetString(SelectionKey, _selectedProviderId);
-        NotifyChanged();
-    }
+    public void SetCursorTrayMetric(string metricId) => SetTrayMetric(UsageProvider.Cursor.Id, metricId);
+
+    public void SetGeminiTrayMetric(string metricId) => SetTrayMetric(UsageProvider.Gemini.Id, metricId);
 
     public string TrayDisplayFor(UsageService service) => service.Provider.Id switch
     {
+        "claude" => SessionWeeklyDisplay(service.UsageData, _claudeMetricId),
+        "codex" => SessionWeeklyDisplay(service.UsageData, _codexMetricId, fallbackToWeekly: true),
         "cursor" => CursorTrayDisplay(service.UsageData),
         "gemini" => GeminiTrayDisplay(service.UsageData, _geminiMetricId),
-        "codex" => (service.UsageData.DailyPercentage ?? service.UsageData.WeeklyPercentage) is int p ? $"{p}%" : "--",
         _ => service.UsageData.DisplayPercentage
     };
 
@@ -256,6 +312,14 @@ public sealed class UsageProviders : INotifyPropertyChanged, IDisposable
                 }
                 return data.Percentage is int p ? $"{p}%" : "--";
         }
+    }
+
+    private static string SessionWeeklyDisplay(UsageData data, string metricId, bool fallbackToWeekly = false)
+    {
+        if (metricId == "weekly")
+            return data.WeeklyPercentage is int w ? $"{w}%" : "--";
+        var pct = fallbackToWeekly ? (data.DailyPercentage ?? data.WeeklyPercentage) : data.DailyPercentage;
+        return pct is int p ? $"{p}%" : "--";
     }
 
     private string CursorTrayDisplay(UsageData data) => _cursorMetricId switch

@@ -227,26 +227,17 @@ public partial class TrayPopoverWindow : Window
 
         inner.Children.Add(BuildProviderHeader(service, brand, p));
 
-        if (service.Provider.Id == UsageProvider.Cursor.Id)
-        {
-            inner.Children.Add(BuildMetricPickerRow(
-                UsageProviders.CursorMetricOptions,
-                _providers.CursorTrayMetricId,
-                "Other Models",
-                "Choose which Cursor metric shows in the system tray",
-                id => { _providers.SetCursorTrayMetric(id); Render(); },
-                p));
-        }
+        var metricOptions = UsageProviders.MetricOptionsFor(service.Provider.Id, service.UsageData);
+        inner.Children.Add(BuildMetricPickerRow(
+            metricOptions,
+            _providers.TrayMetricIdFor(service.Provider.Id),
+            metricOptions[0].Label,
+            $"Choose which {service.Provider.DisplayName} usage shows in the system tray",
+            id => { _providers.SetTrayMetric(service.Provider.Id, id); Render(); },
+            p));
 
         if (service.Provider.Id == UsageProvider.Gemini.Id)
         {
-            inner.Children.Add(BuildMetricPickerRow(
-                UsageProviders.GeminiMetricOptionsFor(service.UsageData),
-                _providers.GeminiTrayMetricId,
-                "Session",
-                "Choose which Gemini usage shows in the system tray",
-                id => { _providers.SetGeminiTrayMetric(id); Render(); },
-                p));
             AddGeminiRows(inner, service, p);
         }
         else

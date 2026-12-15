@@ -148,7 +148,7 @@ public sealed class UsageProvider
         scrapingScript: ScrapingScripts.Claude,
         readsClaudeCodeLogin: true,
         readsGeminiLogin: false,
-        primaryLabel: "Daily",
+        primaryLabel: "Session",
         secondaryLabel: "Weekly",
         weeklyBlocksPrimary: true
     );
@@ -166,7 +166,7 @@ public sealed class UsageProvider
         scrapingScript: ScrapingScripts.Codex,
         readsClaudeCodeLogin: false,
         readsGeminiLogin: false,
-        primaryLabel: "Daily",
+        primaryLabel: "Session",
         secondaryLabel: "Weekly",
         weeklyBlocksPrimary: true
     );
