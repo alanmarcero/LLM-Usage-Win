@@ -9,9 +9,9 @@
     <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>LLM-Usage-Win</AssemblyName>
     <RootNamespace>LlmUsageWin</RootNamespace>
-    <Version>1.1.0</Version>
-    <FileVersion>1.1.0.0</FileVersion>
-    <AssemblyVersion>1.1.0.0</AssemblyVersion>
+    <Version>1.2.0</Version>
+    <FileVersion>1.2.0.0</FileVersion>
+    <AssemblyVersion>1.2.0.0</AssemblyVersion>
     <Product>LLM Usage for Windows</Product>
     <Authors>Alan Marcero</Authors>
     <Description>Windows system tray app that displays real-time Claude, OpenAI Codex, Cursor, and Gemini usage limits.</Description>
