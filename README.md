@@ -1,56 +1,64 @@
 # LLM Usage for Windows
 
-A native Windows 11 system tray app (C# / WPF + WebView2) that shows your **Claude** (claude.ai), **OpenAI Codex** (chatgpt.com), **Cursor** (cursor.com), and **Gemini / Antigravity** usage limits.
+A native Windows 11 system tray app (C# / WPF + WebView2) that displays live usage limits, reset countdowns, and API token pricing for **Claude** (claude.ai), **OpenAI Codex** (chatgpt.com), **Cursor** (cursor.com), and **Gemini / Antigravity**.
 
 Ported from [ClaudeUsageMenuBar](https://github.com/alanmarcero/ClaudeUsageMenuBar) for macOS.
 
-## Preview
+![LLM Usage for Windows dark flyout, light flyout, Model Price Cheat Sheet, and Settings](docs/screenshots/preview.png)
+
+## Features
+
+- Multi-DPI dynamic system tray badge (`16/24/32/48px`) displaying your active provider's percentage (or Cursor on-demand spend), a bottom progress strip, and green/orange/red threshold colors. Hovering over the tray icon shows a tooltip with all visible providers.
+- Windows 11 Fluent flyout with segmented provider selector chips, brand-accented provider cards, gradient progress bars with threshold tick marks, live reset countdowns, plan badges, and stale-aware freshness pills.
+- Model Price Cheat Sheet window across 59 models and 4 platforms, with search, platform filter chips, persisted Hide/Show legacy toggle, color-coded output pricing, per-platform sortable columns, and Cursor native vs. Other Models subgroups.
+- Adaptive System, Dark, and Light theming with Windows 11 DWM rounded corners and dark titlebars.
+- Cached readings stored at `%LOCALAPPDATA%\LLM-Usage-Win\settings.json` so usage appears immediately on launch instead of `--`.
+
+| Provider | Tracked metrics |
+| --- | --- |
+| Claude | Daily, Weekly, Weekly (Sonnet), redeemable resets with an Open Reset UI button, and monthly extra usage spend. |
+| Codex | Daily, Weekly, redeemable resets, and monthly credit tracking with estimated USD spend. |
+| Cursor | Other Models, Cursor Models, billing cycle countdown, and on-demand spend. |
+| Gemini / Antigravity | Session, Weekly, standalone model pools, and Claude / GPT Session and Weekly pools. |
+
+## Individual views
 
 <p align="center">
-  <img src="docs/screenshots/popover-dark.png" alt="LLM Usage Dark Flyout" width="320" />
+  <img src="docs/screenshots/popover-dark.png" alt="Dark flyout" width="320" />
   &nbsp;&nbsp;
-  <img src="docs/screenshots/popover-light.png" alt="LLM Usage Light Flyout" width="320" />
+  <img src="docs/screenshots/popover-light.png" alt="Light flyout" width="320" />
 </p>
 <p align="center">
   <img src="docs/screenshots/prices-dark.png" alt="Model Price Cheat Sheet" width="440" />
   &nbsp;&nbsp;
-  <img src="docs/screenshots/settings-dark.png" alt="Settings Window" width="280" />
+  <img src="docs/screenshots/settings-dark.png" alt="Settings window" width="280" />
 </p>
-
-## What it shows
-
-- A multi-DPI dynamic system tray badge (`16/24/32/48px`) displaying your selected provider's live percentage (or Cursor on-demand spend), bottom progress bar strip, and green/orange/red threshold coloring. Hover over the icon for a summary of all visible providers.
-- A Windows 11 Fluent flyout with segmented provider selector chips, elevated brand-accented provider cards, responsive gradient progress bars with threshold tick marks, live reset countdowns, plan badges, redeemable resets, Codex monthly credits, Cursor on-demand spend, Claude extra usage spend, and stale-aware freshness pills.
-- **Model Price Cheat Sheet** window with search, provider filter chips, persisted Hide/Show legacy toggle, color-coded output pricing, per-platform sortable columns, and Cursor native vs. Other Models subgroups.
-- Adaptive **System / Dark / Light** theming with native Windows 11 DWM rounded corners and dark titlebars.
-
-Your last reading is cached locally (`%LOCALAPPDATA%\LLM-Usage-Win\settings.json`), so usage shows immediately on launch instead of `--`.
 
 ## Logging in
 
-- **Claude**: If Claude Code is signed in on Windows (`%USERPROFILE%\.claude\.credentials.json`), the app reads Claude usage with that login automatically (read-only; it never refreshes or invalidates Claude Code's token). Otherwise click **Sign in** on the Claude card to sign in via the embedded WebView2 window.
-- **Gemini / Antigravity**: Reads the active OAuth token from `%USERPROFILE%\.gemini\antigravity-cli\antigravity-oauth-token`, Windows Credential Manager (`gemini:antigravity`), or `%USERPROFILE%\.gemini\oauth_creds.json`. If renewal is needed, it delegates to the Authenticode-verified Google-signed `agy.exe` CLI.
-- **Cursor**: Reads your Cursor access token from Windows Credential Manager or `%APPDATA%\Cursor\User\globalStorage\state.vscdb` when available, or falls back to the embedded WebView2 window (`cursor.com/dashboard/usage`).
-- **Codex**: Click **Sign in** on the Codex card to sign in to `chatgpt.com/settings/usage` in the embedded WebView2 window.
+| Provider | How authentication works |
+| --- | --- |
+| Claude | Reads `%USERPROFILE%\.claude\.credentials.json` automatically if Claude Code is signed in (read-only; it never refreshes or invalidates Claude Code's token). Otherwise click **Sign in** on the Claude card to sign in via the embedded WebView2 window. |
+| Codex | Click **Sign in** on the Codex card to sign in to `chatgpt.com/settings/usage` in the embedded WebView2 window. |
+| Cursor | Reads your Cursor access token from Windows Credential Manager or `%APPDATA%\Cursor\User\globalStorage\state.vscdb`, or falls back to `cursor.com/dashboard/usage` in WebView2. |
+| Gemini / Antigravity | Reads the active OAuth token from `%USERPROFILE%\.gemini\antigravity-cli\antigravity-oauth-token`, Windows Credential Manager (`gemini:antigravity`), or `%USERPROFILE%\.gemini\oauth_creds.json`. Renewals delegate to an Authenticode-verified Google-signed `agy.exe`. |
 
-Each provider's WebView2 session lives in an isolated profile under `%LOCALAPPDATA%\LLM-Usage-Win\WebView2\<provider>`, so signing out of one never affects the others.
-
-To hide a platform you do not use, toggle it off under **Platforms ▾** in the footer. Hidden platforms pause refreshing while keeping their saved login. At least one platform stays visible.
+Each provider's WebView2 profile is stored separately under `%LOCALAPPDATA%\LLM-Usage-Win\WebView2\<provider>`, so signing out of one provider does not affect the others. Use **Platforms** in the footer to hide unused providers while keeping their saved logins; hidden providers pause refreshing and at least one stays visible.
 
 ## Settings
 
-Open **⋯ > Settings…** (or right-click the tray icon) to configure:
+Open `... -> Settings...` (or right-click the tray icon) to configure:
 
-- Orange and red color threshold percentages with live 3-zone spectrum and tray badge previews (defaults: orange at 55%, red at 85%)
-- App theme (**System**, **Dark**, or **Light**)
-- Launch automatically when Windows starts (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`)
-- Automatic GitHub release update checks
+- Orange and red color threshold percentages with a live 3-zone bar and tray badge preview (defaults: orange at 55%, red at 85%).
+- App theme (**System**, **Dark**, or **Light**).
+- Launch automatically at Windows startup (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`).
+- Automatic GitHub release update checks.
 
-## Security & Cache Management
+## Security and cache management
 
-- Embedded WebView2 windows enforce a strict HTTPS and per-provider OAuth/SSO host allowlist; unknown external links open in your default browser.
-- The usage browser address bar includes an HTTPS lock badge with a TLS certificate details popover and direct access to Windows' native certificate viewer.
-- HTTP response caches are purged automatically on the first refresh after launch and roughly once per hour thereafter while preserving signed-in cookies and storage.
+- Embedded WebView2 windows enforce an HTTPS and per-provider OAuth/SSO host allowlist; unknown external links open in your default browser.
+- The usage browser address bar includes an HTTPS lock button with TLS certificate details and access to the native Windows certificate viewer.
+- HTTP response caches purge automatically on the first refresh after launch and roughly once an hour afterward without clearing signed-in cookies or storage.
 
 ## Building from source
 
@@ -58,16 +66,16 @@ Open **⋯ > Settings…** (or right-click the tray icon) to configure:
 
 - Windows 10 or Windows 11 (x64)
 - [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
-- Microsoft Edge WebView2 Runtime (pre-installed on Windows 11 and modern Windows 10)
+- Microsoft Edge WebView2 Runtime (included on Windows 11 and modern Windows 10)
 
-### Run & Test
+### Run and test
 
 ```powershell
 dotnet test
 dotnet run --project src\LlmUsageWin\LlmUsageWin.csproj
 ```
 
-### Build a Release Zip
+### Build a release archive
 
 ```powershell
 # Framework-dependent build (requires .NET 8 Desktop Runtime):
@@ -77,8 +85,8 @@ dotnet run --project src\LlmUsageWin\LlmUsageWin.csproj
 .\scripts\build-release.ps1 -SelfContained
 ```
 
-Output is written to `release\LLM-Usage-Win-<version>-win-x64.zip`.
+Archives are written to `release\LLM-Usage-Win-<version>-win-x64.zip`.
 
 ## License
 
-MIT
+MIT. See [LICENSE](LICENSE).
