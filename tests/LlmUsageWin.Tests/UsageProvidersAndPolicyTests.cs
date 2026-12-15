@@ -159,9 +159,11 @@ public sealed class UsageProvidersAndPolicyTests
 
         cfg.YellowThreshold = 60;
         cfg.RedThreshold = 90;
+        cfg.ThemeMode = AppThemeMode.Dark;
         var reloaded = new AppConfig(store);
         Assert.Equal(60, reloaded.YellowThreshold);
         Assert.Equal(90, reloaded.RedThreshold);
+        Assert.Equal(AppThemeMode.Dark, reloaded.ThemeMode);
 
         Assert.Equal("47", TrayIconRenderer.FormatBadgeText("47%"));
         Assert.Equal("100", TrayIconRenderer.FormatBadgeText("100%"));
@@ -169,8 +171,13 @@ public sealed class UsageProvidersAndPolicyTests
         Assert.Equal("--", TrayIconRenderer.FormatBadgeText("--"));
 
         using var icon = TrayIconRenderer.CreateBadgeIcon("47%", 47, cfg);
-        Assert.Equal(32, icon.Width);
-        Assert.Equal(32, icon.Height);
+        Assert.True(icon.Width >= 16);
+        foreach (var sz in new[] { 16, 24, 32, 48 })
+        {
+            using var bmp = TrayIconRenderer.RenderBadgeBitmap("88%", 88, cfg, sz);
+            Assert.Equal(sz, bmp.Width);
+            Assert.Equal(sz, bmp.Height);
+        }
 
         var groupsAll = ModelPriceCatalog.GroupedByPlatform(includeLegacy: true);
         var groupsNoLegacy = ModelPriceCatalog.GroupedByPlatform(includeLegacy: false);

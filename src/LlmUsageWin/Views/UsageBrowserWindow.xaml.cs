@@ -1,8 +1,8 @@
 using System.Security.Cryptography.X509Certificates;
 using System.Windows;
 using System.Windows.Interop;
-using System.Windows.Media;
 using LlmUsageWin.Models;
+using LlmUsageWin.Resources;
 using LlmUsageWin.Services;
 using Microsoft.Web.WebView2.Core;
 
@@ -15,6 +15,7 @@ public partial class UsageBrowserWindow : Window
     private readonly WebViewNavigationPolicy _policy;
     private X509Certificate2? _leafCert;
     private X509Certificate2? _issuerCert;
+    private bool _lastHttps = true;
 
     public UsageBrowserWindow(UsageProvider provider, UsageService service)
     {
@@ -25,55 +26,76 @@ public partial class UsageBrowserWindow : Window
 
         Title = $"{provider.DisplayName} Usage";
         HeaderTitleText.Text = $"{provider.DisplayName} Usage";
-        ProviderGlyphText.Text = provider.BadgeGlyph;
         AddressTextBox.Text = provider.UsageUri.AbsoluteUri;
 
         ThemeHelper.ApplyWindowChrome(this);
         ApplyTheme();
 
         _service.StateChanged += OnServiceStateChanged;
+        AppConfig.Shared.PropertyChanged += OnConfigChanged;
         Loaded += OnWindowLoaded;
         Closed += OnWindowClosed;
     }
 
-    private void ApplyTheme()
+    private void OnConfigChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(AppConfig.ThemeMode))
+            Dispatcher.BeginInvoke(ApplyTheme);
+    }
+
+    public void ApplyTheme()
     {
         var p = ThemeHelper.CurrentPalette();
+        var brand = ThemeHelper.BrandFor(_provider.Id, p.IsDark);
+        ThemeHelper.ApplyToResources(Resources, p);
+        ThemeHelper.ApplyWindowChrome(this);
+
         Background = p.WindowBackground;
         ToolbarPanel.Background = p.HeaderBackground;
-        AddressBarPanel.Background = p.CardBackground;
+        AddressBarPanel.Background = p.HeaderBackground;
+        AddressPill.Background = p.WindowBackground;
+        AddressPill.BorderBrush = p.BorderBrush;
         Divider1.Background = p.DividerBrush;
         Divider2.Background = p.DividerBrush;
 
-        ProviderGlyphBadge.Background = p.AccentFillBrush;
-        ProviderGlyphText.Foreground = p.AccentBrush;
+        BackButton.Content = Icons.CreateStrokeIcon(Icons.ChevronLeft, p.TextSecondary, 14, 2.0);
+        ForwardButton.Content = Icons.CreateStrokeIcon(Icons.ChevronRight, p.TextSecondary, 14, 2.0);
+        ReloadButton.Content = Icons.CreateStrokeIcon(Icons.Refresh, p.TextSecondary, 13.5, 1.9);
+
+        ProviderIconTile.Background = brand.SoftFill;
+        ProviderIconTile.BorderBrush = brand.SoftBorder;
+        ProviderIconHost.Content = Icons.CreateProviderIcon(_provider.Id, brand.Accent, 12.5);
         HeaderTitleText.Foreground = p.TextPrimary;
-        RefreshingBadge.Foreground = p.TextSecondary;
+
+        RefreshingPill.Background = p.AccentFillBrush;
+        RefreshingBadge.Foreground = p.AccentBrush;
+
+        CertButton.Background = p.CardBackground;
+        CertSubjectInlineText.Foreground = p.TextSecondary;
         AddressTextBox.Foreground = p.TextPrimary;
 
-        foreach (var btn in new[] { BackButton, ForwardButton, ReloadButton, CertButton, ViewFullCertButton })
-        {
-            btn.Background = p.CardBackground;
-            btn.Foreground = p.TextPrimary;
-            btn.BorderBrush = p.BorderBrush;
-        }
-        DoneButton.Background = p.AccentFillBrush;
-        DoneButton.Foreground = p.AccentBrush;
-        DoneButton.BorderBrush = p.AccentBrush;
-
-        CertSubjectInlineText.Foreground = p.TextSecondary;
-        CertPopupBorder.Background = p.CardBackground;
-        CertPopupBorder.BorderBrush = p.BorderBrush;
+        CertPopupBorder.Background = p.ElevatedSurface;
+        CertPopupBorder.BorderBrush = p.WindowBorder;
         CertPopupHeader.Foreground = p.TextPrimary;
         CertPopupDivider.Background = p.DividerBrush;
-        CertHostCaption.Foreground = p.TextSecondary;
-        CertSubjectCaption.Foreground = p.TextSecondary;
-        CertIssuerCaption.Foreground = p.TextSecondary;
+        CertHostCaption.Foreground = p.TextTertiary;
+        CertSubjectCaption.Foreground = p.TextTertiary;
+        CertIssuerCaption.Foreground = p.TextTertiary;
         CertHostValue.Foreground = p.TextPrimary;
         CertSubjectValue.Foreground = p.TextPrimary;
         CertIssuerValue.Foreground = p.TextPrimary;
         CertPendingNote.Foreground = p.TextSecondary;
-        WebViewErrorText.Foreground = p.WarningTextBrush;
+        WebViewErrorText.Foreground = p.WarningBrush;
+
+        UpdateLockIcons(_lastHttps, p);
+    }
+
+    private void UpdateLockIcons(bool isHttps, ThemePalette p)
+    {
+        var geom = isHttps ? Icons.Lock : Icons.ShieldAlert;
+        var brush = isHttps ? p.SuccessBrush : p.WarningBrush;
+        LockIconHost.Content = Icons.CreateStrokeIcon(geom, brush, 12, 2.0);
+        CertPopupLockHost.Content = Icons.CreateStrokeIcon(geom, brush, 15, 2.0);
     }
 
     private async void OnWindowLoaded(object sender, RoutedEventArgs e)
@@ -108,6 +130,7 @@ public partial class UsageBrowserWindow : Window
     private void OnWindowClosed(object? sender, EventArgs e)
     {
         _service.StateChanged -= OnServiceStateChanged;
+        AppConfig.Shared.PropertyChanged -= OnConfigChanged;
         _service.SetUsageBrowserOpen(false);
         DisposeCertificates();
         try { Browser.Dispose(); } catch { }
@@ -120,7 +143,7 @@ public partial class UsageBrowserWindow : Window
 
     private void UpdateRefreshingIndicator()
     {
-        RefreshingBadge.Visibility = _service.IsRefreshing ? Visibility.Visible : Visibility.Collapsed;
+        RefreshingPill.Visibility = _service.IsRefreshing ? Visibility.Visible : Visibility.Collapsed;
         ReloadButton.IsEnabled = !_service.IsRefreshing;
     }
 
@@ -140,10 +163,7 @@ public partial class UsageBrowserWindow : Window
         }
 
         if (!_policy.IsAllowedVisibleNavigation(uri, isTopLevel: true))
-        {
             e.Cancel = true;
-            return;
-        }
     }
 
     private void OnFrameNavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
@@ -197,14 +217,10 @@ public partial class UsageBrowserWindow : Window
 
     private async Task RefreshCertificateAsync(CoreWebView2 core, Uri uri)
     {
-        var isHttps = string.Equals(uri.Scheme, "https", StringComparison.OrdinalIgnoreCase);
-        LockIconText.Text = isHttps ? "🔒" : "⚠";
-        LockIconText.Foreground = isHttps
-            ? new SolidColorBrush(Color.FromRgb(0x22, 0xC5, 0x5E))
-            : new SolidColorBrush(Color.FromRgb(0xF9, 0x73, 0x16));
-        CertPopupLock.Text = LockIconText.Text;
-        CertPopupLock.Foreground = LockIconText.Foreground;
-        CertPopupHeader.Text = isHttps ? "Connection is secure (HTTPS)" : "Connection security warning";
+        var p = ThemeHelper.CurrentPalette();
+        _lastHttps = string.Equals(uri.Scheme, "https", StringComparison.OrdinalIgnoreCase);
+        UpdateLockIcons(_lastHttps, p);
+        CertPopupHeader.Text = _lastHttps ? "Connection is secure (HTTPS)" : "Connection security warning";
         CertHostValue.Text = uri.Host;
 
         DisposeCertificates();
@@ -227,7 +243,7 @@ public partial class UsageBrowserWindow : Window
         }
         else
         {
-            CertSubjectInlineText.Text = isHttps ? uri.Host : string.Empty;
+            CertSubjectInlineText.Text = _lastHttps ? uri.Host : string.Empty;
             CertSubjectValue.Text = "—";
             CertIssuerValue.Text = "—";
             CertPendingNote.Visibility = Visibility.Visible;
@@ -252,11 +268,7 @@ public partial class UsageBrowserWindow : Window
     }
 
     private void OnDoneClick(object sender, RoutedEventArgs e) => Close();
-
-    private void OnCertButtonClick(object sender, RoutedEventArgs e)
-    {
-        CertPopup.IsOpen = !CertPopup.IsOpen;
-    }
+    private void OnCertButtonClick(object sender, RoutedEventArgs e) => CertPopup.IsOpen = !CertPopup.IsOpen;
 
     private void OnViewFullCertClick(object sender, RoutedEventArgs e)
     {

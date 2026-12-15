@@ -2,30 +2,47 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="About LLM Usage for Windows"
-        Width="420" Height="340"
+        Width="440" Height="440"
         ResizeMode="NoResize"
-        WindowStartupLocation="CenterScreen">
-    <Grid x:Name="RootGrid" Margin="28">
+        WindowStartupLocation="CenterScreen"
+        FontFamily="{StaticResource Font.UI}">
+    <Grid Margin="28,22">
         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-            <Border Width="68" Height="68" CornerRadius="34" HorizontalAlignment="Center" Margin="0,0,0,14"
-                    x:Name="IconCircle">
-                <TextBlock Text="CPU" FontSize="20" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"
-                           x:Name="IconLabel" />
+            <!-- Hero Emblem matching app.ico -->
+            <Border x:Name="HeroHalo" Width="78" Height="78" CornerRadius="20" BorderThickness="1"
+                    HorizontalAlignment="Center" Margin="0,0,0,16">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#1C2438" Offset="0" />
+                        <GradientStop Color="#0B0E16" Offset="1" />
+                    </LinearGradientBrush>
+                </Border.Background>
+                <Grid>
+                    <ContentControl x:Name="HeroGaugeTrackHost" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <ContentControl x:Name="HeroGaugeFillHost" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <ContentControl x:Name="HeroSparkHost" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Grid>
             </Border>
 
-            <TextBlock Text="LLM Usage for Windows" FontSize="20" FontWeight="SemiBold"
-                       HorizontalAlignment="Center" x:Name="TitleText" />
-            <TextBlock x:Name="VersionText" FontSize="12" HorizontalAlignment="Center" Margin="0,4,0,14" />
+            <TextBlock x:Name="TitleText" Text="LLM Usage for Windows" FontFamily="{StaticResource Font.Display}"
+                       FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center" />
 
-            <TextBlock Text="A Windows system tray app that shows your Claude, OpenAI Codex, Cursor, and Gemini usage limits, reset countdowns, and plan."
-                       FontSize="13" TextWrapping="Wrap" TextAlignment="Center" Margin="0,0,0,16"
-                       x:Name="DescriptionText" />
+            <Border x:Name="VersionPill" CornerRadius="10" Padding="10,2.5" HorizontalAlignment="Center" Margin="0,6,0,14">
+                <TextBlock x:Name="VersionText" FontSize="11" FontWeight="SemiBold" />
+            </Border>
 
-            <Button x:Name="GitHubButton" Content="View on GitHub" Padding="14,6" HorizontalAlignment="Center"
-                    Cursor="Hand" Click="OnGitHubClick" Margin="0,0,0,14" />
+            <!-- Provider Brand Strip -->
+            <StackPanel x:Name="BrandStrip" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,14" />
 
-            <TextBlock Text="MIT License · Windows 10 / 11" FontSize="11" HorizontalAlignment="Center"
-                       x:Name="FooterText" />
+            <TextBlock x:Name="DescriptionText"
+                       Text="Native Windows system tray monitor for Claude, OpenAI Codex, Cursor, and Gemini usage limits, reset countdowns, and pricing."
+                       FontSize="12.5" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="340" Margin="0,0,0,18" />
+
+            <Button x:Name="GitHubButton" Style="{StaticResource FluentPrimaryButton}"
+                    HorizontalAlignment="Center" Padding="16,7" Click="OnGitHubClick" Margin="0,0,0,16" />
+
+            <TextBlock x:Name="FooterText" Text="MIT License · Windows 10 / 11 · By Alan Marcero"
+                       FontSize="11" HorizontalAlignment="Center" />
         </StackPanel>
     </Grid>
 </Window>

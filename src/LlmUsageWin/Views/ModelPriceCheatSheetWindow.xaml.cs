@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using LlmUsageWin.Models;
+using LlmUsageWin.Resources;
 using LlmUsageWin.Services;
 
 namespace LlmUsageWin.Views;
@@ -16,29 +17,53 @@ public partial class ModelPriceCheatSheetWindow : Window
     {
         InitializeComponent();
         ThemeHelper.ApplyWindowChrome(this);
-        ApplyBaseTheme();
-        RebuildAll();
+        AppConfig.Shared.PropertyChanged += OnConfigChanged;
+        Closed += (_, _) => AppConfig.Shared.PropertyChanged -= OnConfigChanged;
+        ApplyThemeAndRebuild();
     }
 
-    private void ApplyBaseTheme()
+    private void OnConfigChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(AppConfig.ThemeMode))
+            Dispatcher.BeginInvoke(() =>
+            {
+                ThemeHelper.ApplyWindowChrome(this);
+                ApplyThemeAndRebuild();
+            });
+    }
+
+    public void ApplyThemeAndRebuild()
     {
         var p = ThemeHelper.CurrentPalette();
+        ThemeHelper.ApplyToResources(Resources, p);
+
         Background = p.WindowBackground;
-        TitleText.Foreground = p.TextPrimary;
-        UnitsBadge.Background = p.SubtleFill;
-        UnitsText.Foreground = p.TextSecondary;
-        SearchBorder.Background = p.CardBackground;
-        SearchBorder.BorderBrush = p.BorderBrush;
-        SearchBox.Foreground = p.TextPrimary;
-        SearchBox.CaretBrush = p.TextPrimary;
-        SearchPlaceholder.Foreground = p.TextSecondary;
-        ClearSearchButton.Foreground = p.TextSecondary;
+        HeaderBar.Background = p.HeaderBackground;
+        FooterBar.Background = p.HeaderBackground;
         DividerTop.Background = p.DividerBrush;
         DividerBottom.Background = p.DividerBrush;
+
+        TitleIconBadge.Background = p.AccentFillBrush;
+        TitleIconHost.Content = Icons.CreateStrokeIcon(Icons.DollarCircle, p.AccentBrush, 18, 1.9);
+        TitleText.Foreground = p.TextPrimary;
+        SubtitleText.Foreground = p.TextSecondary;
+
+        UnitsBadge.Background = p.SubtleFill;
+        UnitsBadge.BorderBrush = p.BorderBrush;
+        UnitsText.Foreground = p.TextSecondary;
+
+        SearchBorder.Background = p.CardBackground;
+        SearchBorder.BorderBrush = p.BorderBrush;
+        SearchIconHost.Content = Icons.CreateStrokeIcon(Icons.Search, p.TextTertiary, 13, 1.9);
+        SearchBox.Foreground = p.TextPrimary;
+        SearchBox.CaretBrush = p.TextPrimary;
+        SearchPlaceholder.Foreground = p.TextTertiary;
+        ClearSearchButton.Content = Icons.CreateStrokeIcon(Icons.Close, p.TextSecondary, 10, 2.0);
         FooterCountText.Foreground = p.TextSecondary;
-        DoneButton.Background = p.AccentFillBrush;
-        DoneButton.Foreground = p.AccentBrush;
-        DoneButton.BorderBrush = p.AccentBrush;
+
+        RebuildFilterChips(p);
+        UpdateLegacyButton(p);
+        RebuildGroups(p);
     }
 
     private (ModelPriceSortColumn Column, bool Ascending) CurrentSort(string platformId) =>
@@ -47,64 +72,69 @@ public partial class ModelPriceCheatSheetWindow : Window
     private void ToggleSort(string platformId, ModelPriceSortColumn column)
     {
         var cur = CurrentSort(platformId);
-        if (cur.Column == column)
-            _groupSorts[platformId] = (column, !cur.Ascending);
-        else
-            _groupSorts[platformId] = (column, true);
-        RebuildGroups();
+        _groupSorts[platformId] = cur.Column == column
+            ? (column, !cur.Ascending)
+            : (column, true);
+        RebuildGroups(ThemeHelper.CurrentPalette());
     }
 
-    private void RebuildAll()
+    private void RebuildFilterChips(ThemePalette p)
     {
-        RebuildFilterChips();
-        UpdateLegacyButton();
-        RebuildGroups();
-    }
-
-    private void RebuildFilterChips()
-    {
-        var p = ThemeHelper.CurrentPalette();
         PlatformChipsPanel.Children.Clear();
 
         foreach (var (id, label) in ModelPriceCatalog.PlatformFilters)
         {
             var isSelected = _selectedPlatform == id;
+            var brand = id == "all" ? null : ThemeHelper.BrandFor(id, p.IsDark);
+
+            var content = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            if (brand is not null)
+            {
+                var icon = Icons.CreateProviderIcon(id, isSelected ? brand.Accent : p.TextSecondary, 11.5);
+                if (icon is FrameworkElement fe) fe.Margin = new Thickness(0, 0, 5, 0);
+                content.Children.Add(icon);
+            }
+            content.Children.Add(new TextBlock
+            {
+                Text = label,
+                FontSize = 11.5,
+                FontWeight = isSelected ? FontWeights.SemiBold : FontWeights.Medium,
+                Foreground = isSelected ? (brand?.Accent ?? p.AccentBrush) : p.TextSecondary
+            });
+
             var btn = new Button
             {
-                Content = label,
-                FontSize = 11,
-                Padding = new Thickness(10, 4, 10, 4),
+                Style = (Style)FindResource("FluentChipButton"),
+                Content = content,
+                Padding = new Thickness(10, 5, 10, 5),
                 Margin = new Thickness(0, 0, 6, 0),
-                Cursor = System.Windows.Input.Cursors.Hand,
-                Background = isSelected ? p.AccentFillBrush : p.SubtleFill,
-                Foreground = isSelected ? p.AccentBrush : p.TextPrimary,
-                BorderBrush = isSelected ? p.AccentBrush : Brushes.Transparent,
-                BorderThickness = new Thickness(1)
+                Background = isSelected ? (brand?.SoftFill ?? p.AccentFillBrush) : p.SubtleFill,
+                BorderBrush = isSelected ? (brand?.SoftBorder ?? p.AccentBrush) : Brushes.Transparent
             };
             btn.Click += (_, _) =>
             {
                 _selectedPlatform = id;
-                RebuildFilterChips();
-                RebuildGroups();
+                var pal = ThemeHelper.CurrentPalette();
+                RebuildFilterChips(pal);
+                RebuildGroups(pal);
             };
             PlatformChipsPanel.Children.Add(btn);
         }
     }
 
-    private void UpdateLegacyButton()
+    private void UpdateLegacyButton(ThemePalette p)
     {
-        var p = ThemeHelper.CurrentPalette();
-        LegacyToggleButton.Content = _preferences.ShowLegacy ? "Hide legacy" : "Show legacy";
+        var hidingLegacy = !_preferences.ShowLegacy;
+        LegacyToggleButton.Content = _preferences.ShowLegacy ? "Hide legacy" : "Legacy hidden";
         LegacyToggleButton.ToolTip = _preferences.ShowLegacy ? "Hide models marked Legacy" : "Show models marked Legacy";
-        LegacyToggleButton.Background = _preferences.ShowLegacy ? p.SubtleFill : p.AccentFillBrush;
-        LegacyToggleButton.Foreground = _preferences.ShowLegacy ? p.TextPrimary : p.AccentBrush;
-        LegacyToggleButton.BorderBrush = _preferences.ShowLegacy ? Brushes.Transparent : p.AccentBrush;
-        LegacyToggleButton.BorderThickness = new Thickness(1);
+        LegacyToggleButton.Background = hidingLegacy ? p.AccentFillBrush : p.SubtleFill;
+        LegacyToggleButton.Foreground = hidingLegacy ? p.AccentBrush : p.TextSecondary;
+        LegacyToggleButton.BorderBrush = hidingLegacy ? p.AccentBrush : Brushes.Transparent;
+        LegacyToggleButton.FontWeight = hidingLegacy ? FontWeights.SemiBold : FontWeights.Medium;
     }
 
-    private void RebuildGroups()
+    private void RebuildGroups(ThemePalette p)
     {
-        var p = ThemeHelper.CurrentPalette();
         GroupsPanel.Children.Clear();
 
         var search = SearchBox.Text ?? string.Empty;
@@ -114,50 +144,58 @@ public partial class ModelPriceCheatSheetWindow : Window
             : allGroups.Where(g => g.PlatformId == _selectedPlatform).ToList();
 
         var totalModels = groups.Sum(g => g.Models.Count);
-        FooterCountText.Text = $"{totalModels} models across {groups.Count} platform{(groups.Count == 1 ? "" : "s")} · Click column titles to sort";
+        FooterCountText.Text = $"{totalModels} models across {groups.Count} platform{(groups.Count == 1 ? "" : "s")} · Click column headers to sort";
 
         if (groups.Count == 0)
         {
-            GroupsPanel.Children.Add(new TextBlock
+            var empty = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 70, 0, 0) };
+            empty.Children.Add(Icons.CreateStrokeIcon(Icons.Search, p.TextTertiary, 32, 1.6));
+            empty.Children.Add(new TextBlock
             {
                 Text = $"No models matching \"{search}\"",
                 Foreground = p.TextSecondary,
                 FontSize = 14,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(0, 60, 0, 0)
+                Margin = new Thickness(0, 12, 0, 0),
+                HorizontalAlignment = HorizontalAlignment.Center
             });
+            GroupsPanel.Children.Add(empty);
             return;
         }
 
         foreach (var group in groups)
         {
-            var groupPanel = new StackPanel { Margin = new Thickness(0, 0, 0, 18) };
+            var brand = ThemeHelper.BrandFor(group.PlatformId, p.IsDark);
+            var groupPanel = new StackPanel { Margin = new Thickness(0, 0, 0, 22) };
 
-            var header = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2, 0, 0, 6) };
+            var header = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2, 0, 0, 8) };
             header.Children.Add(new Border
             {
-                Background = p.AccentFillBrush,
-                CornerRadius = new CornerRadius(4),
-                Padding = new Thickness(6, 2, 6, 2),
-                Margin = new Thickness(0, 0, 8, 0),
-                Child = new TextBlock { Text = group.PlatformGlyph, FontSize = 11, FontWeight = FontWeights.Bold, Foreground = p.AccentBrush }
+                Width = 26,
+                Height = 26,
+                CornerRadius = new CornerRadius(7),
+                Background = brand.SoftFill,
+                BorderBrush = brand.SoftBorder,
+                BorderThickness = new Thickness(1),
+                Margin = new Thickness(0, 0, 9, 0),
+                Child = Icons.CreateProviderIcon(group.PlatformId, brand.Accent, 13)
             });
             header.Children.Add(new TextBlock
             {
                 Text = group.PlatformName,
+                FontFamily = (FontFamily)FindResource("Font.Display"),
                 FontSize = 15,
-                FontWeight = FontWeights.Bold,
+                FontWeight = FontWeights.SemiBold,
                 Foreground = p.TextPrimary,
                 VerticalAlignment = VerticalAlignment.Center
             });
             header.Children.Add(new Border
             {
                 Background = p.SubtleFill,
-                CornerRadius = new CornerRadius(4),
-                Padding = new Thickness(6, 2, 6, 2),
-                Margin = new Thickness(8, 0, 0, 0),
+                CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(8, 2, 8, 2),
+                Margin = new Thickness(9, 0, 0, 0),
                 VerticalAlignment = VerticalAlignment.Center,
-                Child = new TextBlock { Text = $"{group.Models.Count} models", FontSize = 10, Foreground = p.TextSecondary }
+                Child = new TextBlock { Text = $"{group.Models.Count} models", FontSize = 10.5, Foreground = p.TextSecondary }
             });
             groupPanel.Children.Add(header);
 
@@ -167,34 +205,33 @@ public partial class ModelPriceCheatSheetWindow : Window
                 {
                     groupPanel.Children.Add(new TextBlock
                     {
-                        Text = subTitle,
-                        FontSize = 12,
-                        FontWeight = FontWeights.SemiBold,
-                        Foreground = p.TextSecondary,
-                        Margin = new Thickness(4, 4, 0, 4)
+                        Text = subTitle.ToUpperInvariant(),
+                        FontSize = 10,
+                        FontWeight = FontWeights.Bold,
+                        Foreground = p.TextTertiary,
+                        Margin = new Thickness(4, 6, 0, 5)
                     });
-                    groupPanel.Children.Add(BuildTable(group.PlatformId, group.PlatformName, subModels, p));
+                    groupPanel.Children.Add(BuildTable(group.PlatformId, subModels, p));
                 }
             }
             else
             {
-                groupPanel.Children.Add(BuildTable(group.PlatformId, group.PlatformName, group.Models, p));
+                groupPanel.Children.Add(BuildTable(group.PlatformId, group.Models, p));
             }
 
             GroupsPanel.Children.Add(groupPanel);
         }
     }
 
-    private UIElement BuildTable(string platformId, string platformName, IReadOnlyList<ModelPriceEntry> models, ThemePalette p)
+    private UIElement BuildTable(string platformId, IReadOnlyList<ModelPriceEntry> models, ThemePalette p)
     {
         var sort = CurrentSort(platformId);
         var tablePanel = new StackPanel();
 
-        // Column headers
-        var headerGrid = new Grid { Margin = new Thickness(12, 6, 12, 6) };
+        var headerGrid = new Grid { Margin = new Thickness(14, 7, 14, 7) };
         headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(95) });
-        headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(105) });
+        headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100) });
+        headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) });
 
         var nameBtn = CreateSortHeader("MODEL", sort.Column == ModelPriceSortColumn.Name, sort.Ascending, HorizontalAlignment.Left, p);
         nameBtn.Click += (_, _) => ToggleSort(platformId, ModelPriceSortColumn.Name);
@@ -214,44 +251,59 @@ public partial class ModelPriceCheatSheetWindow : Window
         tablePanel.Children.Add(new Border { Background = p.SubtleFill, Child = headerGrid });
         tablePanel.Children.Add(new Border { Height = 1, Background = p.DividerBrush });
 
+        var monoFont = (FontFamily)FindResource("Font.Mono");
+
         for (int i = 0; i < models.Count; i++)
         {
             var model = models[i];
-            var rowGrid = new Grid { Margin = new Thickness(12, 7, 12, 7) };
+            var rowGrid = new Grid { Margin = new Thickness(14, 8, 14, 8) };
             rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(95) });
-            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(105) });
+            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100) });
+            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) });
 
-            var namePanel = new WrapPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            namePanel.Children.Add(new TextBlock
+            var nameStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
+            var nameTop = new StackPanel { Orientation = Orientation.Horizontal };
+            nameTop.Children.Add(new TextBlock
             {
                 Text = model.Name,
                 FontSize = 12.5,
-                FontWeight = FontWeights.Medium,
-                Foreground = p.TextPrimary,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 6, 0)
+                FontWeight = FontWeights.SemiBold,
+                Foreground = model.IsLegacy ? p.TextSecondary : p.TextPrimary,
+                VerticalAlignment = VerticalAlignment.Center
             });
-
-            if (!string.IsNullOrEmpty(model.Note) && model.Note != "Cursor model")
+            if (model.IsLegacy)
             {
-                namePanel.Children.Add(new Border
+                nameTop.Children.Add(new Border
                 {
                     Background = p.SubtleFill,
                     CornerRadius = new CornerRadius(4),
                     Padding = new Thickness(5, 1, 5, 1),
+                    Margin = new Thickness(6, 0, 0, 0),
                     VerticalAlignment = VerticalAlignment.Center,
-                    Child = new TextBlock { Text = model.Note, FontSize = 10, Foreground = p.TextSecondary }
+                    Child = new TextBlock { Text = "Legacy", FontSize = 9.5, Foreground = p.TextTertiary, FontWeight = FontWeights.SemiBold }
                 });
             }
-            Grid.SetColumn(namePanel, 0);
-            rowGrid.Children.Add(namePanel);
+            nameStack.Children.Add(nameTop);
+
+            if (!string.IsNullOrEmpty(model.Note) && model.Note != "Cursor model")
+            {
+                nameStack.Children.Add(new TextBlock
+                {
+                    Text = model.Note,
+                    FontSize = 10.5,
+                    Foreground = p.TextTertiary,
+                    Margin = new Thickness(0, 2, 0, 0),
+                    TextTrimming = TextTrimming.CharacterEllipsis
+                });
+            }
+            Grid.SetColumn(nameStack, 0);
+            rowGrid.Children.Add(nameStack);
 
             var inText = new TextBlock
             {
                 Text = ModelPriceCatalog.FormatPrice(model.InputPrice),
-                FontFamily = new FontFamily("Cascadia Mono, Consolas"),
-                FontSize = 12.5,
+                FontFamily = monoFont,
+                FontSize = 12,
                 Foreground = p.TextSecondary,
                 HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Center
@@ -259,13 +311,14 @@ public partial class ModelPriceCheatSheetWindow : Window
             Grid.SetColumn(inText, 1);
             rowGrid.Children.Add(inText);
 
+            var outBrush = OutputPriceBrush(model.OutputPrice, p);
             var outText = new TextBlock
             {
                 Text = ModelPriceCatalog.FormatPrice(model.OutputPrice),
-                FontFamily = new FontFamily("Cascadia Mono, Consolas"),
+                FontFamily = monoFont,
                 FontSize = 12.5,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = p.TextPrimary,
+                FontWeight = FontWeights.Bold,
+                Foreground = outBrush,
                 HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Center
             };
@@ -287,27 +340,51 @@ public partial class ModelPriceCheatSheetWindow : Window
             Background = p.CardBackground,
             BorderBrush = p.BorderBrush,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8),
+            CornerRadius = new CornerRadius(10),
             Margin = new Thickness(0, 0, 0, 6),
             ClipToBounds = true,
             Child = tablePanel
         };
     }
 
-    private static Button CreateSortHeader(string label, bool isActive, bool ascending, HorizontalAlignment align, ThemePalette p)
+    private static Brush OutputPriceBrush(double outputPrice, ThemePalette p)
     {
-        var arrow = isActive ? (ascending ? " ▲" : " ▼") : string.Empty;
+        if (outputPrice <= 2.5) return p.SuccessBrush;
+        if (outputPrice >= 40.0) return p.DangerBrush;
+        if (outputPrice >= 20.0) return p.WarningBrush;
+        return p.TextPrimary;
+    }
+
+    private Button CreateSortHeader(string label, bool isActive, bool ascending, HorizontalAlignment align, ThemePalette p)
+    {
+        var sp = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        var brush = isActive ? p.AccentBrush : p.TextTertiary;
+        var text = new TextBlock { Text = label, FontSize = 10, FontWeight = FontWeights.Bold, Foreground = brush };
+
+        if (isActive && align == HorizontalAlignment.Right)
+        {
+            var chevron = Icons.CreateStrokeIcon(ascending ? Icons.ChevronUp : Icons.ChevronDown, brush, 10, 2.3);
+            if (chevron is FrameworkElement fe) fe.Margin = new Thickness(0, 0, 4, 0);
+            sp.Children.Add(chevron);
+            sp.Children.Add(text);
+        }
+        else
+        {
+            sp.Children.Add(text);
+            if (isActive)
+            {
+                var chevron = Icons.CreateStrokeIcon(ascending ? Icons.ChevronUp : Icons.ChevronDown, brush, 10, 2.3);
+                if (chevron is FrameworkElement fe) fe.Margin = new Thickness(4, 0, 0, 0);
+                sp.Children.Add(chevron);
+            }
+        }
+
         return new Button
         {
-            Content = align == HorizontalAlignment.Right ? (isActive ? (ascending ? "▲ " : "▼ ") : "") + label : label + arrow,
-            FontSize = 10,
-            FontWeight = FontWeights.Bold,
-            Background = Brushes.Transparent,
-            BorderThickness = new Thickness(0),
-            Foreground = isActive ? p.AccentBrush : p.TextSecondary,
-            HorizontalAlignment = align,
-            Cursor = System.Windows.Input.Cursors.Hand,
-            Padding = new Thickness(0)
+            Style = (Style)FindResource("FluentIconButton"),
+            Content = sp,
+            Padding = new Thickness(2, 1, 2, 1),
+            HorizontalAlignment = align
         };
     }
 
@@ -316,19 +393,17 @@ public partial class ModelPriceCheatSheetWindow : Window
         var hasText = !string.IsNullOrEmpty(SearchBox.Text);
         SearchPlaceholder.Visibility = hasText ? Visibility.Collapsed : Visibility.Visible;
         ClearSearchButton.Visibility = hasText ? Visibility.Visible : Visibility.Collapsed;
-        RebuildGroups();
+        RebuildGroups(ThemeHelper.CurrentPalette());
     }
 
-    private void OnClearSearchClick(object sender, RoutedEventArgs e)
-    {
-        SearchBox.Text = string.Empty;
-    }
+    private void OnClearSearchClick(object sender, RoutedEventArgs e) => SearchBox.Text = string.Empty;
 
     private void OnToggleLegacyClick(object sender, RoutedEventArgs e)
     {
         _preferences.ShowLegacy = !_preferences.ShowLegacy;
-        UpdateLegacyButton();
-        RebuildGroups();
+        var p = ThemeHelper.CurrentPalette();
+        UpdateLegacyButton(p);
+        RebuildGroups(p);
     }
 
     private void OnDoneClick(object sender, RoutedEventArgs e) => Close();
