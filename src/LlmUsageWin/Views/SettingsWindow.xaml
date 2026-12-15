@@ -1,0 +1,59 @@
+<Window x:Class="LlmUsageWin.Views.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Settings"
+        Width="420" Height="330"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen">
+    <StackPanel Margin="20">
+        <TextBlock x:Name="SectionTitle" Text="Usage color thresholds" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,12" />
+
+        <Border x:Name="ThresholdCard" CornerRadius="8" BorderThickness="1" Padding="14">
+            <StackPanel>
+                <Grid Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Ellipse Width="10" Height="10" Fill="#F97316" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <TextBlock x:Name="OrangeLabel" Grid.Column="1" VerticalAlignment="Center" FontSize="13" />
+                    <StackPanel Grid.Column="2" Orientation="Horizontal">
+                        <Button x:Name="OrangeMinus" Content="−" Width="28" Height="26" Click="OnOrangeMinus" Cursor="Hand" />
+                        <Button x:Name="OrangePlus" Content="+" Width="28" Height="26" Margin="4,0,0,0" Click="OnOrangePlus" Cursor="Hand" />
+                    </StackPanel>
+                </Grid>
+
+                <Grid Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Ellipse Width="10" Height="10" Fill="#EF4444" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <TextBlock x:Name="RedLabel" Grid.Column="1" VerticalAlignment="Center" FontSize="13" />
+                    <StackPanel Grid.Column="2" Orientation="Horizontal">
+                        <Button x:Name="RedMinus" Content="−" Width="28" Height="26" Click="OnRedMinus" Cursor="Hand" />
+                        <Button x:Name="RedPlus" Content="+" Width="28" Height="26" Margin="4,0,0,0" Click="OnRedPlus" Cursor="Hand" />
+                    </StackPanel>
+                </Grid>
+
+                <StackPanel Orientation="Horizontal">
+                    <Ellipse Width="10" Height="10" Fill="#22C55E" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <TextBlock x:Name="GreenLabel" VerticalAlignment="Center" FontSize="12" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <TextBlock x:Name="WindowsSectionTitle" Text="Windows" FontSize="14" FontWeight="SemiBold" Margin="0,18,0,10" />
+
+        <Border x:Name="WindowsCard" CornerRadius="8" BorderThickness="1" Padding="14">
+            <StackPanel>
+                <CheckBox x:Name="LaunchAtStartupCheck" Content="Launch automatically when Windows starts"
+                          FontSize="13" Margin="0,0,0,10" Checked="OnStartupToggled" Unchecked="OnStartupToggled" />
+                <CheckBox x:Name="AutoUpdateCheck" Content="Check for updates automatically"
+                          FontSize="13" Checked="OnAutoUpdateToggled" Unchecked="OnAutoUpdateToggled" />
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</Window>
