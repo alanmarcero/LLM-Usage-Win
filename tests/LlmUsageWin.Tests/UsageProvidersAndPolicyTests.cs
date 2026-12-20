@@ -245,6 +245,31 @@ public sealed class UsageProvidersAndPolicyTests
         var subs = ModelPriceCatalog.CursorPriceSubgroups(cursorGroup.Models);
         Assert.Equal(["Cursor Models", "Other Models"], subs.Select(s => s.Title));
 
+        var claudeModels = groupsAll.First(g => g.PlatformId == "claude").Models.ToDictionary(m => m.Name);
+        Assert.DoesNotContain("Claude Opus 4.5", claudeModels.Keys);
+        Assert.DoesNotContain("Claude Sonnet 4.5", claudeModels.Keys);
+
+        var codexModels = groupsAll.First(g => g.PlatformId == "codex").Models.ToDictionary(m => m.Name);
+        Assert.Equal((8.00, 40.00), (codexModels["GPT-6.3-Astra"].InputPrice, codexModels["GPT-6.3-Astra"].OutputPrice));
+        Assert.DoesNotContain("GPT-5.6-Sol", codexModels.Keys);
+        Assert.DoesNotContain("GPT-5.6-Terra", codexModels.Keys);
+
+        var cursorModels = cursorGroup.Models.ToDictionary(m => m.Name);
+        Assert.Equal((8.00, 40.00), (cursorModels["GPT-6.3 Astra"].InputPrice, cursorModels["GPT-6.3 Astra"].OutputPrice));
+        Assert.Equal((4.00, 20.00), (cursorModels["Gemini 4 Carbon"].InputPrice, cursorModels["Gemini 4 Carbon"].OutputPrice));
+        Assert.Equal((1.50, 7.50), (cursorModels["Gemini Helium"].InputPrice, cursorModels["Gemini Helium"].OutputPrice));
+        Assert.Equal((0.07, 0.35), (cursorModels["Muse Ember 1.1"].InputPrice, cursorModels["Muse Ember 1.1"].OutputPrice));
+        Assert.DoesNotContain("GPT-5.6 Sol", cursorModels.Keys);
+        Assert.DoesNotContain("Gemini 4 Argon", cursorModels.Keys);
+
+        var geminiModels = groupsAll.First(g => g.PlatformId == "gemini").Models.ToDictionary(m => m.Name);
+        Assert.Equal((4.00, 20.00), (geminiModels["Gemini 4 Carbon"].InputPrice, geminiModels["Gemini 4 Carbon"].OutputPrice));
+        Assert.Equal((1.50, 7.50), (geminiModels["Gemini Helium"].InputPrice, geminiModels["Gemini Helium"].OutputPrice));
+        Assert.DoesNotContain("Gemini 4 Argon", geminiModels.Keys);
+        Assert.DoesNotContain("Gemini 3.7 Flash", geminiModels.Keys);
+        Assert.DoesNotContain("Gemini 2.5 Pro", geminiModels.Keys);
+        Assert.DoesNotContain("Gemini 2.5 Flash", geminiModels.Keys);
+
         var prefs = new ModelPriceCheatSheetPreferences(store);
         Assert.True(prefs.ShowLegacy);
         prefs.ShowLegacy = false;
