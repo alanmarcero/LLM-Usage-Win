@@ -19,6 +19,7 @@ public partial class TrayPopoverWindow : Window
     private readonly Action _onCheckUpdates;
 
     private bool _renderPending;
+    private bool _isMetricPickerOpen;
     private DateTime _lastDeactivatedUtc = DateTime.MinValue;
 
     public bool WasJustDismissed => (DateTime.UtcNow - _lastDeactivatedUtc).TotalMilliseconds < 220;
@@ -66,18 +67,20 @@ public partial class TrayPopoverWindow : Window
 
     private void ScheduleRender()
     {
-        if (!IsVisible || _renderPending) return;
+        // Render rebuilds the provider cards, which would destroy an open metric picker.
+        if (!IsVisible || _renderPending || _isMetricPickerOpen) return;
         _renderPending = true;
         Dispatcher.BeginInvoke(async () =>
         {
             await Task.Delay(80);
             _renderPending = false;
-            if (IsVisible) Render();
+            if (IsVisible && !_isMetricPickerOpen) Render();
         });
     }
 
     private void Render()
     {
+        _isMetricPickerOpen = false; // Rebuilding the cards replaces any picker.
         var p = ThemeHelper.CurrentPalette();
         ThemeHelper.ApplyToResources(Resources, p);
 
@@ -655,6 +658,12 @@ public partial class TrayPopoverWindow : Window
         };
         pickerPopup.Child = popupCard;
 
+        pickerPopup.Opened += (_, _) => _isMetricPickerOpen = true;
+        pickerPopup.Closed += (_, _) =>
+        {
+            _isMetricPickerOpen = false;
+            ScheduleRender();
+        };
         pickerBtn.Click += (_, _) => pickerPopup.IsOpen = !pickerPopup.IsOpen;
         Grid.SetColumn(pickerBtn, 1);
         grid.Children.Add(pickerBtn);
