@@ -128,9 +128,9 @@ public sealed class GeminiUsageApiTests : IDisposable
         Assert.Equal(15, result.WeeklyPercentage);
         Assert.Equal("Resets Nov 30, 2026 4:23 PM", result.WeeklyResetTime);
         Assert.Null(result.DesignDailyPercentage);
-        Assert.Equal("Session (Claude / GPT)", result.DesignDailyLabel);
+        Assert.Equal("Session (Opus / Sonnet)", result.DesignDailyLabel);
         Assert.Equal(100, result.SonnetWeeklyPercentage);
-        Assert.Equal("Weekly (Claude / GPT)", result.SonnetWeeklyLabel);
+        Assert.Equal("Weekly (Opus / Sonnet)", result.SonnetWeeklyLabel);
         Assert.Empty(result.GeminiExtraRows);
     }
 

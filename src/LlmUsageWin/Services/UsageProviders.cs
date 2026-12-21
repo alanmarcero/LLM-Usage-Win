@@ -34,8 +34,8 @@ public sealed class UsageProviders : INotifyPropertyChanged, IDisposable
     [
         ("session", "Session"),
         ("weekly", "Weekly"),
-        ("claudeGPTSession", "Session (Claude / GPT)"),
-        ("claudeGPTWeekly", "Weekly (Claude / GPT)")
+        ("claudeGPTSession", "Session (Opus / Sonnet)"),
+        ("claudeGPTWeekly", "Weekly (Opus / Sonnet)")
     ];
 
     public static IReadOnlyList<(string Id, string Label)> GeminiMetricOptionsFor(UsageData data)
@@ -47,8 +47,8 @@ public sealed class UsageProviders : INotifyPropertyChanged, IDisposable
         };
         foreach (var row in data.GeminiExtraRows)
             list.Add(($"extra:{row.Id}", row.Label));
-        list.Add(("claudeGPTSession", "Session (Claude / GPT)"));
-        list.Add(("claudeGPTWeekly", "Weekly (Claude / GPT)"));
+        list.Add(("claudeGPTSession", "Session (Opus / Sonnet)"));
+        list.Add(("claudeGPTWeekly", "Weekly (Opus / Sonnet)"));
         return list;
     }
 

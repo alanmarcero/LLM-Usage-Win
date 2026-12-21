@@ -125,7 +125,7 @@ public sealed class UsageData
     {
         if (string.IsNullOrEmpty(label)) return false;
         var lower = label.ToLowerInvariant();
-        return lower.Contains("claude") || lower.Contains("gpt") || lower.Contains("3p");
+        return lower.Contains("claude") || lower.Contains("gpt") || lower.Contains("3p") || lower.Contains("opus / sonnet");
     }
 
     public int? GeminiClaudeGptWeeklyPercentage
@@ -142,7 +142,7 @@ public sealed class UsageData
         }
     }
 
-    public string GeminiClaudeGptWeeklyLabel => "Weekly (Claude / GPT)";
+    public string GeminiClaudeGptWeeklyLabel => "Weekly (Opus / Sonnet)";
 
     public int? GeminiExtraScopedWeeklyPercentage
     {

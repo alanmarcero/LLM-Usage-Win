@@ -19,7 +19,7 @@ Ported from [ClaudeUsageMenuBar](https://github.com/alanmarcero/ClaudeUsageMenuB
 | Claude | Session, Weekly, Weekly (Sonnet), redeemable resets with an Open Reset UI button, monthly extra usage spend, and a tray badge metric picker. |
 | Codex | Session, Weekly, redeemable resets, monthly credit tracking with estimated USD spend, and a tray badge metric picker. |
 | Cursor | Other Models, Cursor Models, billing cycle countdown, on-demand spend, and a tray badge metric picker. |
-| Gemini / Antigravity | Session, Weekly, standalone model pools, Claude / GPT Session and Weekly pools, and a tray badge metric picker. |
+| Gemini / Antigravity | Session, Weekly, standalone model pools, Opus / Sonnet Session and Weekly pools, and a tray badge metric picker. |
 
 ## Individual views
 
