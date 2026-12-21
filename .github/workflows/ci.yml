@@ -24,3 +24,14 @@ jobs:
 
       - name: Test
         run: dotnet test --configuration Release --no-build --verbosity normal
+
+      - name: Build release archive
+        shell: pwsh
+        run: .\scripts\build-release.ps1
+
+      - name: Upload release archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: LLM-Usage-Win-win-x64
+          path: release/LLM-Usage-Win-*-win-x64.zip
+          if-no-files-found: error
