@@ -286,7 +286,7 @@ public partial class TrayPopoverWindow : Window
             if (service.UsageData.DesignDailyPercentage is not null)
             {
                 inner.Children.Add(BuildUsageRow(
-                    service.UsageData.DesignDailyLabel ?? "Session (Claude / GPT)",
+                    service.UsageData.DesignDailyLabel ?? "Session (Opus / Sonnet)",
                     service.UsageData.DesignDailyPercentage,
                     service.DesignDailyResetCountdown,
                     service.UsageData.IsDesignSessionUnavailable,
@@ -546,7 +546,7 @@ public partial class TrayPopoverWindow : Window
         if (service.UsageData.DesignDailyPercentage is not null || service.UsageData.DesignDailyLabel is not null)
         {
             panel.Children.Add(BuildUsageRow(
-                service.UsageData.DesignDailyLabel ?? "Session (Claude / GPT)",
+                service.UsageData.DesignDailyLabel ?? "Session (Opus / Sonnet)",
                 service.UsageData.DesignDailyPercentage,
                 service.DesignDailyResetCountdown,
                 service.UsageData.IsDesignSessionUnavailable,

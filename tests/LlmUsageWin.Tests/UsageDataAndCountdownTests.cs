@@ -37,7 +37,7 @@ public sealed class UsageDataAndCountdownTests
         var primary = new UsageData
         {
             SonnetWeeklyPercentage = 100,
-            SonnetWeeklyLabel = "Weekly (Claude / GPT)"
+            SonnetWeeklyLabel = "Weekly (Opus / Sonnet)"
         };
         Assert.Equal(100, primary.GeminiClaudeGptWeeklyPercentage);
         Assert.True(primary.IsDesignSessionUnavailable);

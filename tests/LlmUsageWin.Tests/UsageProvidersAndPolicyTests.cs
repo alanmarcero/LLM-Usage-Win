@@ -65,9 +65,9 @@ public sealed class UsageProvidersAndPolicyTests
         gemini.UsageData.Percentage = 42;
         gemini.UsageData.WeeklyPercentage = 15;
         gemini.UsageData.DesignDailyPercentage = 25;
-        gemini.UsageData.DesignDailyLabel = "Session (Claude / GPT)";
+        gemini.UsageData.DesignDailyLabel = "Session (Opus / Sonnet)";
         gemini.UsageData.SonnetWeeklyPercentage = 80;
-        gemini.UsageData.SonnetWeeklyLabel = "Weekly (Claude / GPT)";
+        gemini.UsageData.SonnetWeeklyLabel = "Weekly (Opus / Sonnet)";
 
         providers.SetGeminiTrayMetric("session");
         Assert.Equal("42%", providers.TrayDisplayFor(gemini));

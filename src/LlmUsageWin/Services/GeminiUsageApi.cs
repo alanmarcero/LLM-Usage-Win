@@ -479,7 +479,7 @@ public static partial class GeminiUsageApi
                 SonnetWeeklyLabel = firstScoped?.Label,
                 DesignDailyPercentage = isThirdPartySessionDisabled ? null : UsedPercentage(thirdPartySession),
                 DesignDailyResetTime = isThirdPartySessionDisabled ? null : ResetTime(thirdPartySession, tz),
-                DesignDailyLabel = thirdPartySession is not null ? "Session (Claude / GPT)" : null,
+                DesignDailyLabel = thirdPartySession is not null ? "Session (Opus / Sonnet)" : null,
                 DesignWeeklyPercentage = secondScoped is not null ? UsedPercentage(secondScoped.Value.Bucket) : null,
                 DesignWeeklyResetTime = secondScoped is not null ? ResetTime(secondScoped.Value.Bucket, tz) : null,
                 DesignWeeklyLabel = secondScoped?.Label,
@@ -765,7 +765,7 @@ public static partial class GeminiUsageApi
         if (lower.Contains("carbon")) return "Weekly (Carbon)";
         if (lower.Contains("hydrogen")) return "Weekly (Hydrogen)";
         if (lower.Contains("neon")) return "Weekly (Neon)";
-        if (lower.Contains("claude") || lower.Contains("gpt") || lower.Contains("3p")) return "Weekly (Claude / GPT)";
+        if (lower.Contains("claude") || lower.Contains("gpt") || lower.Contains("3p")) return "Weekly (Opus / Sonnet)";
         return $"Weekly ({name})";
     }
 
@@ -780,7 +780,7 @@ public static partial class GeminiUsageApi
         if (lower.Contains("argon")) return "Argon";
         if (lower.Contains("hydrogen")) return "Hydrogen";
         if (lower.Contains("neon")) return "Neon";
-        if (UsageData.IsClaudeGptLabel(lower)) return "Claude / GPT";
+        if (UsageData.IsClaudeGptLabel(lower)) return "Opus / Sonnet";
         return GeminiPrefixRegex().Replace(name, string.Empty);
     }
 
