@@ -30,6 +30,11 @@ dotnet publish $csproj `
 
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+foreach ($doc in @("LICENSE", "THIRD_PARTY.md", "README.md")) {
+    $docPath = Join-Path $repoRoot $doc
+    if (Test-Path $docPath) { Copy-Item $docPath -Destination $publishDir -Force }
+}
+
 if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
 Compress-Archive -Path "$publishDir\*" -DestinationPath $zipPath -CompressionLevel Optimal
 
