@@ -2,7 +2,7 @@
 
 A native Windows 11 system tray app (C# / WPF + WebView2) that displays live usage limits, reset countdowns, and API token pricing for **Claude** (claude.ai), **OpenAI Codex** (chatgpt.com), **Cursor** (cursor.com), and **Gemini / Antigravity**.
 
-Ported from [ClaudeUsageMenuBar](https://github.com/alanmarcero/ClaudeUsageMenuBar) for macOS.
+Ported from [LLMUsageMenuBar](https://github.com/alanmarcero/LLMUsageMenuBar) for macOS.
 
 ![LLM Usage for Windows dark flyout, light flyout, Model Price Cheat Sheet, and Settings](docs/screenshots/preview.png)
 
@@ -89,4 +89,4 @@ Archives are written to `release\LLM-Usage-Win-<version>-win-x64.zip`.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE) and [THIRD_PARTY.md](THIRD_PARTY.md).. See [LICENSE](LICENSE).
